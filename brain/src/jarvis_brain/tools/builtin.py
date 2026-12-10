@@ -14,6 +14,8 @@ from ..security.tiers import Registry, Tier, ToolSpec
 
 HOME = Path.home()
 ROOTS = [HOME / "Documents", HOME / "Desktop", HOME / "Downloads", HOME / "Developer"]
+if os.name == "nt":  # Windows often moves Documents and Desktop into OneDrive
+    ROOTS += [p for p in (HOME / "OneDrive" / "Documents", HOME / "OneDrive" / "Desktop") if p.is_dir()]
 MAX_READ = 50_000
 MAX_LIST = 100
 _APP = re.compile(r"^[A-Za-z0-9 ._\-]{1,60}$")

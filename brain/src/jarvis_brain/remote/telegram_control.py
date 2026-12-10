@@ -53,6 +53,8 @@ def _ffmpeg() -> str | None:
 
 async def transcribe_file(path: Path) -> str:
     """Telegram voice note (OGG/Opus) -> WAV (ffmpeg) -> text (Apple speech recognition, on this Mac). Raises RuntimeError."""
+    if os.name == "nt":
+        raise RuntimeError("voice notes can't be transcribed on Windows yet: send it as text")
     ff = _ffmpeg()
     if ff is None:
         raise RuntimeError("ffmpeg is not installed (brew install ffmpeg)")

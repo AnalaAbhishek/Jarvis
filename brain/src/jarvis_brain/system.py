@@ -144,7 +144,7 @@ class SystemProbe:
             )
             disk = None
             try:
-                du = shutil.disk_usage("/System/Volumes/Data" if os.path.isdir("/System/Volumes/Data") else "/")
+                du = shutil.disk_usage(os.environ.get("SystemDrive", "C:") + "\\" if os.name == "nt" else "/System/Volumes/Data" if os.path.isdir("/System/Volumes/Data") else "/")
                 disk = {"used": du.used, "total": du.total, "free": du.free, "pct": round(100.0 * du.used / du.total, 1)}
             except OSError as e:
                 errors["disk"] = str(e)[:120]
@@ -189,3 +189,64 @@ class SystemProbe:
 
     async def _procs(self) -> dict[str, Any]:
         return parse_ps(await self._run(["ps", "-Ao", "pid=,pcpu=,pmem=,comm=", "-r"], 5.0))
+
+
+class WinProbe(SystemProbe):
+    """The same snapshot on Windows, read straight from the Windows API (no command-line tools)."""
+
+    async def _cpu(self) -> dict[str, float]:
+        import ctypes
+
+        def times() -> tuple[int, int, int]:
+            i, k, u = (ctypes.c_ulonglong() for _ in range(3))
+            ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(i), ctypes.byref(k), ctypes.byref(u))  # type: ignore[attr-defined]
+            return i.value, k.value, u.value
+
+        i1, k1, u1 = times()
+        await asyncio.sleep(0.5)
+        i2, k2, u2 = times()
+        total = (k2 - k1) + (u2 - u1)  # kernel time includes idle
+        if total <= 0:
+            return {"pct": 0.0, "user": 0.0, "sys": 0.0, "idle": 100.0}
+        idle = 100.0 * (i2 - i1) / total
+        user = 100.0 * (u2 - u1) / total
+        return {"pct": round(max(0.0, 100.0 - idle), 1), "user": round(user, 1), "sys": round(max(0.0, 100.0 - idle - user), 1), "idle": round(idle, 1)}
+
+    async def _mem(self) -> dict[str, Any]:
+        import ctypes
+
+        class MS(ctypes.Structure):
+            _fields_ = [("len", ctypes.c_ulong), ("load", ctypes.c_ulong), ("total", ctypes.c_ulonglong), ("avail", ctypes.c_ulonglong),
+                        ("tpage", ctypes.c_ulonglong), ("apage", ctypes.c_ulonglong), ("tvirt", ctypes.c_ulonglong), ("avirt", ctypes.c_ulonglong), ("x", ctypes.c_ulonglong)]
+
+        m = MS()
+        m.len = ctypes.sizeof(MS)
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))  # type: ignore[attr-defined]
+        used = m.total - m.avail
+        return {"used": used, "total": m.total, "pct": round(100.0 * used / m.total, 1) if m.total else 0.0, "approx": False}
+
+    async def _swap(self) -> dict[str, Any]:
+        raise RuntimeError("not read on Windows")
+
+    async def _network(self) -> dict[str, Any]:
+        raise RuntimeError("not read on Windows")
+
+    async def _battery(self) -> dict[str, Any] | None:
+        from .tools.win import battery
+
+        b = battery()
+        if not b or b.get("no_battery"):
+            return None
+        on_ac = b["source"] == "AC power"
+        state = "charging" if b["charging"] else ("charged" if on_ac else "discharging")
+        left = None if b["minutes_left"] is None else f"{b['minutes_left'] // 60}:{b['minutes_left'] % 60:02d}"
+        return {"pct": b["percent"], "state": state, "remaining": left, "on_ac": on_ac}
+
+    async def _boot(self) -> int:
+        import ctypes
+
+        ctypes.windll.kernel32.GetTickCount64.restype = ctypes.c_ulonglong  # type: ignore[attr-defined]
+        return int(self._now() - ctypes.windll.kernel32.GetTickCount64() / 1000)  # type: ignore[attr-defined]
+
+    async def _procs(self) -> dict[str, Any]:
+        raise RuntimeError("not read on Windows")

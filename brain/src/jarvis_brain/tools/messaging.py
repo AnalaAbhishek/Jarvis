@@ -23,7 +23,7 @@ from ..context import request_text
 from ..paths import data_dir
 from ..security.tiers import Registry, Tier, ToolSpec
 from .macos import osa
-from .ui import UI, _same
+from .ui import UI, _same  # on Windows, WinUI (tools/winui.py) stands in for UI with the same calls
 
 WHATSAPP = "net.whatsapp.WhatsApp"  # bundle id: its display name carries an invisible character
 DUPLICATE_SECONDS = 120
@@ -53,10 +53,25 @@ _FIND = """on run argv
 end run"""
 
 
+def _windows_region() -> str | None:
+    """Two-letter region from Windows' Region setting (Settings > Time & language > Region)."""
+    import ctypes
+
+    buf = ctypes.create_unicode_buffer(16)
+    try:
+        n = ctypes.windll.kernel32.GetUserDefaultGeoName(buf, 16)  # type: ignore[attr-defined]
+    except (AttributeError, OSError):
+        return None
+    return buf.value.upper() if n and len(buf.value) == 2 else None
+
+
 def calling_code() -> str | None:
-    """This Mac's country calling code, for numbers saved without one (e.g. 98xxxxxxxx in India)."""
+    """This computer's country calling code, for numbers saved without one (e.g. 98xxxxxxxx in India)."""
     if os.environ.get("JARVIS_COUNTRY_CODE"):
         return os.environ["JARVIS_COUNTRY_CODE"].lstrip("+")
+    if os.name == "nt":
+        region = _windows_region()
+        return _CALLING_CODES.get(region) if region else None
     try:
         loc = subprocess.run(["/usr/bin/defaults", "read", "-g", "AppleLocale"], capture_output=True, text=True, timeout=5).stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
@@ -227,11 +242,56 @@ def closest_names(names: list[str], query: str, n: int = 3) -> list[str]:
     return [nm for sc, nm in ranked[:n] if sc >= 0.5]
 
 
+def vcard_path() -> Path:
+    """Windows has no Contacts app FRIDAY can read: the owner imports a contacts file (vCard, e.g. exported from Google Contacts)."""
+    return data_dir() / "contacts.vcf"
+
+
+def parse_vcards(text: str) -> list[tuple[str, str, str]]:
+    """(name, label, number) for every phone number in a vCard file. Folded lines are joined; cards without a name are skipped."""
+    lines = re.sub(r"\r?\n[ \t]", "", text).splitlines()
+    out: list[tuple[str, str, str]] = []
+    name, tels = "", []
+    for line in lines:
+        key, _, value = line.partition(":")
+        k = key.upper()
+        if k == "BEGIN" and value.strip().upper() == "VCARD":
+            name, tels = "", []
+        elif k.split(";")[0] == "FN":
+            name = value.replace("\\,", ",").strip()
+        elif k.split(";")[0] == "TEL" or k.split(".")[-1].split(";")[0] == "TEL":
+            m = re.search(r"TYPE=([A-Z,]+)", k)
+            tels.append(((m.group(1).split(",")[0].lower() if m else "phone"), value.strip()))
+        elif k == "END" and name:
+            out += [(name, label, num) for label, num in tels if num]
+    return out
+
+
+def _vcard_rows() -> list[tuple[str, str, str]]:
+    try:
+        return parse_vcards(vcard_path().read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return []
+
+
+async def _source_names() -> list[str]:
+    if os.name == "nt":
+        return list(dict.fromkeys(r[0] for r in _vcard_rows()))
+    return [x.strip() for x in (await osa(_NAMES)).splitlines() if x.strip()]
+
+
+async def _source_numbers(person: str) -> list[tuple[str, str, str]]:
+    if os.name == "nt":
+        return [r for r in _vcard_rows() if r[0] == person]
+    out = await osa(_FIND, person)
+    return [(p[0], p[1], p[2]) for p in (line.split("\t") for line in out.splitlines()) if len(p) == 3]
+
+
 async def all_names(fresh: bool = False) -> list[str]:
     global _names_cache
     if not fresh and _names_cache and time.time() - _names_cache[0] < 300:
         return list(dict.fromkeys(_names_cache[1] + list(load_phonebook())))
-    out = await osa(_NAMES)
+    out = "\n".join(await _source_names())
     names = list(dict.fromkeys([x.strip() for x in out.splitlines() if x.strip()] + list(load_phonebook())))
     _names_cache = (time.time(), names)
     return names
@@ -252,10 +312,8 @@ async def contacts_find(name: str) -> dict[str, Any]:
                 "note": f"{len(people)} different people match “{q}”: ask the user which one ({', '.join(people[:8])}…). Never pick one yourself."}
     matches = []
     for person in people:
-        out = await osa(_FIND, person)
-        for line in out.splitlines():
-            parts = line.split("\t")
-            if len(parts) != 3 or not parts[2].strip():
+        for parts in await _source_numbers(person):
+            if not parts[2].strip():
                 continue
             try:
                 wa = wa_number(parts[2])
@@ -280,6 +338,9 @@ async def contacts_find(name: str) -> dict[str, Any]:
     elif not matches:
         if _LOOKS_LIKE_NUMBER.fullmatch(q):
             note = "that is a phone number, not a name: if the user typed it, use it directly with whatsapp_send"
+        elif not names and os.name == "nt":
+            note = ("no contacts are imported on this PC yet. Ask the user for the phone number, or to import their contacts "
+                    "(export them from Google Contacts as vCard, then Settings > Connected > Import contacts).")
         elif not names:
             note = ("this Mac's Contacts app is empty (an Android phone keeps its contacts in Google, not on the Mac). "
                     "Ask the user for the phone number, or to sync their Google contacts to this Mac.")
@@ -300,6 +361,9 @@ class WhatsApp:
 
     @staticmethod
     async def _open_url(url: str) -> None:
+        if os.name == "nt":
+            os.startfile(url)  # type: ignore[attr-defined]  # whatsapp:// is registered by WhatsApp for Windows
+            return
         proc = await asyncio.create_subprocess_exec("/usr/bin/open", url, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
         _, err = await proc.communicate()
         if proc.returncode:
@@ -375,6 +439,9 @@ class WhatsApp:
         return " ".join([str(r.get("window", "")), *[str(t) for t in r.get("texts", [])], *[str(e.get("title", "")) for e in r.get("elements", [])]]).lower()
 
     async def end_call(self) -> dict[str, Any]:
+        if os.name == "nt":  # WhatsApp for Windows has no menu bar: press the call window's own button
+            r = await self._ui._call("press", WHATSAPP, "End call")
+            return {"verified": True, "evidence": f"pressed “{r.get('pressed', 'End call')}” in WhatsApp"}
         await self._ui._call("menu", WHATSAPP, *END_MENU)
         return {"verified": True, "evidence": "chose Call > End Call in WhatsApp"}
 

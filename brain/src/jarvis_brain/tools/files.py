@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import os
 import shutil
 import time
 from pathlib import Path
@@ -36,6 +37,8 @@ async def files_search(query: str, folder: str = "") -> dict[str, Any]:
     if len(q) < 2:
         raise ValueError("search for at least 2 characters of the name")
     roots = [_allowed(folder)] if folder else [r for r in ROOTS if r.is_dir()]
+    if os.name == "nt":
+        return await asyncio.to_thread(_walk_search, q, roots)
     hits: list[str] = []
     for root in roots:
         proc = await asyncio.create_subprocess_exec("/usr/bin/mdfind", "-onlyin", str(root), "-name", q, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
@@ -51,6 +54,26 @@ async def files_search(query: str, folder: str = "") -> dict[str, Any]:
             if len(hits) >= MAX_HITS:
                 break
     return {"query": q, "count": len(hits), "matches": hits, "note": "Spotlight results; very new files can take a moment to be indexed."}
+
+
+_SKIP_DIRS = {"node_modules", ".git", "__pycache__", ".venv", "dist", "out", "AppData", "$RECYCLE.BIN"}
+
+
+def _walk_search(q: str, roots: list[Path], budget_s: float = 15.0) -> dict[str, Any]:
+    """Windows has no Spotlight command: walk the allowed folders by name, with a time budget."""
+    want, hits, start = q.lower(), [], time.monotonic()
+    for root in roots:
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = [d for d in dirnames if d not in _SKIP_DIRS and not d.startswith(".")]
+            for n in dirnames + filenames:
+                if want in n.lower():
+                    p = Path(dirpath) / n
+                    hits.append(_short(p) + ("/" if n in dirnames else ""))
+                    if len(hits) >= MAX_HITS:
+                        return {"query": q, "count": len(hits), "matches": hits, "note": "first matches only; ask for a folder to narrow it"}
+            if time.monotonic() - start > budget_s:
+                return {"query": q, "count": len(hits), "matches": hits, "note": "stopped after 15 s; ask for a folder to search more"}
+    return {"query": q, "count": len(hits), "matches": hits, "note": ""}
 
 
 async def files_write(path: str, text: str, mode: str = "create") -> dict[str, Any]:
@@ -109,12 +132,18 @@ async def files_move(source: str, destination: str) -> dict[str, Any]:
 
 
 async def files_trash(path: str) -> dict[str, Any]:
-    """Move to the Trash (recoverable from Finder). There is no permanent delete."""
+    """Move to the Trash or Recycle Bin (recoverable). There is no permanent delete."""
     p = _allowed(path)
     if not p.exists():
         raise FileNotFoundError(_short(p))
     if p in ROOTS:
         raise PermissionError("whole top-level folders are never trashed")
+    if os.name == "nt":
+        from .win import recycle
+
+        recycle(p)
+        ok = not p.exists()
+        return {"verified": ok, "evidence": f"moved {_short(p)} to the Recycle Bin" if ok else "it is still in place"}
     trash = HOME / ".Trash"
     dest = trash / p.name
     if dest.exists():

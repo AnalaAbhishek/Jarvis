@@ -188,6 +188,9 @@ def owner_name() -> str:
 
     if os.environ.get("JARVIS_OWNER_NAME"):
         return os.environ["JARVIS_OWNER_NAME"].strip()
+    if os.name == "nt":  # the Windows sign-in name; set JARVIS_OWNER_NAME for anything nicer
+        login = os.environ.get("USERNAME", "")
+        return login.split(".")[0].capitalize() if login.isascii() and login.replace(".", "").isalpha() else "my owner"
     try:
         full = subprocess.run(["/usr/bin/id", "-F"], capture_output=True, text=True, timeout=3).stdout.strip()
     except (OSError, subprocess.TimeoutExpired):

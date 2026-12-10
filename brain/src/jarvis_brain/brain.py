@@ -25,10 +25,11 @@ from .security.tiers import Registry, ToolSpec, Tier
 from .security.touchid import verify_owner
 from .security.vault import KeyProvider, Vault, keychain_key
 from .state import StateMachine
-from .system import SystemProbe
+from .system import SystemProbe, WinProbe
 from .voice import Voice
 from .memory import Memory, MemoryRefused, ollama_embedder
 from .addons import Addons
+from .platform import IS_WIN
 from .remote.devices import Devices
 from .remote.notify import Hub, Notifier, Telegram
 from .remote.tasks import Tasks
@@ -81,8 +82,13 @@ class Brain:
         self.kill.on_trigger(self.agent.clear)
         #: Set by the server: pushes a UI event (e.g. mode change) to the HUD.
         self.ui_event: Callable[[dict[str, Any]], None] = lambda _e: None
-        register_builtin(self.registry)
-        register_macos(self.registry)
+        if IS_WIN:
+            from .tools.win import register_windows
+
+            register_windows(self.registry)
+        else:
+            register_builtin(self.registry)
+            register_macos(self.registry)
         self.memory = Memory(base / "memory.db", key_provider, ollama_embedder(self.egress.client()))
         self.agent.memory = self.memory
         self._register_memory_tools()
@@ -94,15 +100,23 @@ class Brain:
         register_web(self.registry, self.web)
         self.agent.emit = lambda e: self.ui_event(e)
         self._register_ui_tool()
-        self.browser = register_browser(self.registry)
         register_files(self.registry)
-        register_dev(self.registry)
-        self.ui = register_ui(self.registry)
-        register_messaging(self.registry, self.ui)
+        if IS_WIN:
+            # Not on Windows yet: browser tab control, clicking and typing in other apps, and project commands (they need
+            # Mac-only helpers or shell safety rules written for zsh). WhatsApp uses Windows UI Automation instead.
+            from .tools.winui import WinUI
+
+            self.browser = None
+            self.ui = WinUI()  # type: ignore[assignment]
+        else:
+            self.browser = register_browser(self.registry)
+            register_dev(self.registry)
+            self.ui = register_ui(self.registry)
+        register_messaging(self.registry, self.ui)  # type: ignore[arg-type]
         self.autopilot = Autopilot(self.vault, base / "autopilot.jsonl", self.log, blocked=lambda: self.kill.active, notify=self._autopilot_notify)
         self.autopilot.runners = make_runners(self)
         register_autopilot(self.registry, self)
-        self.system = SystemProbe()
+        self.system = WinProbe() if IS_WIN else SystemProbe()
         if os.environ.get("JARVIS_DEMO_TOOLS") == "1":
             self._register_demo_tools()
         # Linked remote owners (Telegram), the task engine and silent notifications (live feed + optional Telegram).
@@ -330,10 +344,15 @@ class Brain:
             out: dict[str, Any] = {}
             for name, fn in (("calendar", calendar_today), ("reminders", reminders_list)):
                 try:
-                    out[name] = await fn()
+                    out[name] = {"unavailable": "not on Windows yet"} if IS_WIN else await fn()
                 except Exception as e:
                     out[name] = {"unavailable": str(e)}
-            from .tools.builtin import system_battery, time_now
+            from .tools.builtin import time_now
+
+            if IS_WIN:
+                from .tools.win import system_battery
+            else:
+                from .tools.builtin import system_battery
 
             out["time"] = await time_now()
             out["battery"] = await system_battery()

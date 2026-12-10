@@ -111,7 +111,10 @@ async def _serve(brain: Brain) -> None:
 
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(sig, stop)
+        try:
+            loop.add_signal_handler(sig, stop)
+        except NotImplementedError:  # Windows: the app ends the brain by killing the process, which needs no handler
+            signal.signal(sig, lambda *_: stop())
     telegram = asyncio.ensure_future(brain.telegram_control.run()) if os.environ.get("JARVIS_TELEGRAM", "1") != "0" else None
     try:
         await asyncio.gather(*(s.serve() for s in servers))

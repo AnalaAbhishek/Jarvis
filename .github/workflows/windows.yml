@@ -1,0 +1,52 @@
+name: Windows
+
+on:
+  push:
+    branches: [main, windows]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  brain:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: brain
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.13"
+      - name: Install
+        run: uv sync --frozen --python 3.12
+      - name: Tests
+        run: uv run --frozen pytest -q -rfE
+      - name: Brain starts and answers
+        shell: pwsh
+        env:
+          JARVIS_DATA_DIR: ${{ runner.temp }}\friday-data
+          JARVIS_TELEGRAM: "0"
+          PYTHONPATH: src
+        run: |
+          $p = Start-Process -FilePath .venv\Scripts\python.exe -ArgumentList '-m','jarvis_brain' -PassThru -NoNewWindow -RedirectStandardError "$env:RUNNER_TEMP\brain.err"
+          $ok = $false
+          for ($i = 0; $i -lt 40; $i++) {
+            try { $r = Invoke-RestMethod http://127.0.0.1:8765/health -TimeoutSec 2; Write-Output ($r | ConvertTo-Json -Compress); $ok = $true; break } catch { Start-Sleep 1 }
+          }
+          Stop-Process -Id $p.Id -Force
+          if (-not $ok) { Get-Content "$env:RUNNER_TEMP\brain.err"; exit 1 }
+
+  app:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test

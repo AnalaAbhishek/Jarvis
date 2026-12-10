@@ -1,0 +1,3 @@
+#!/bin/sh
+# Blocks any push that would publish a secret, a personal path, or a name or number from your Contacts.
+exec node scripts/leakcheck.mjs

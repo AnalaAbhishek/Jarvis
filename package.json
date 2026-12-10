@@ -1,0 +1,58 @@
+{
+  "name": "friday",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FRIDAY: a voice assistant for your Mac",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "brain": "cd brain && env UV_CACHE_DIR=$HOME/Library/Caches/uv UV_PROJECT_ENVIRONMENT=$HOME/Library/Caches/friday-dev-venv PYTHONPATH=src JARVIS_DEMO_TOOLS=${JARVIS_DEMO_TOOLS:-0} uv run --no-sync python -m jarvis_brain",
+    "preview:ui": "vite --config vite.preview.config.ts",
+    "app": "npm run build:native && electron-vite build && mkdir -p .logs && open -n -a \"$PWD/node_modules/electron/dist/Electron.app\" --stdout \"$PWD/.logs/out.log\" --stderr \"$PWD/.logs/err.log\" --args \"$PWD\"",
+    "brain:kill-phrase": "cd brain && env UV_CACHE_DIR=$HOME/Library/Caches/uv UV_PROJECT_ENVIRONMENT=$HOME/Library/Caches/friday-dev-venv PYTHONPATH=src uv run --no-sync python -m jarvis_brain set-kill-phrase",
+    "brain:verify-log": "cd brain && env UV_CACHE_DIR=$HOME/Library/Caches/uv UV_PROJECT_ENVIRONMENT=$HOME/Library/Caches/friday-dev-venv PYTHONPATH=src uv run --no-sync python -m jarvis_brain verify-log",
+    "brain:test": "cd brain && env UV_CACHE_DIR=$HOME/Library/Caches/uv UV_PROJECT_ENVIRONMENT=$HOME/Library/Caches/friday-dev-venv uv run pytest -q",
+    "build:native": "node scripts/build-native.mjs",
+    "test:all": "npm test && npm run brain:test",
+    "brain:remote": "cd brain && env UV_CACHE_DIR=$HOME/Library/Caches/uv UV_PROJECT_ENVIRONMENT=$HOME/Library/Caches/friday-dev-venv PYTHONPATH=src uv run --no-sync python -m jarvis_brain remote",
+    "brain:telegram": "cd brain && env UV_CACHE_DIR=$HOME/Library/Caches/uv UV_PROJECT_ENVIRONMENT=$HOME/Library/Caches/friday-dev-venv PYTHONPATH=src uv run --no-sync python -m jarvis_brain telegram",
+    "brain:api-key": "cd brain && env UV_CACHE_DIR=$HOME/Library/Caches/uv UV_PROJECT_ENVIRONMENT=$HOME/Library/Caches/friday-dev-venv PYTHONPATH=src uv run --no-sync python -m jarvis_brain set-api-key",
+    "brain:gemini-key": "cd brain && env UV_CACHE_DIR=$HOME/Library/Caches/uv UV_PROJECT_ENVIRONMENT=$HOME/Library/Caches/friday-dev-venv PYTHONPATH=src uv run --no-sync python -m jarvis_brain set-gemini-key",
+    "brain:voice": "cd brain && env UV_CACHE_DIR=$HOME/Library/Caches/uv UV_PROJECT_ENVIRONMENT=$HOME/Library/Caches/friday-dev-venv PYTHONPATH=src uv run --no-sync python -m jarvis_brain voice",
+    "package": "npm run build && npm run build:native && node scripts/package.mjs",
+    "leakcheck": "node scripts/leakcheck.mjs",
+    "release": "node scripts/release.mjs",
+    "hooks": "git config core.hooksPath scripts/hooks"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.0",
+    "@types/d3-geo": "^3.1.1",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.186.0",
+    "@types/topojson-client": "^3.1.5",
+    "@vitejs/plugin-react": "^5.2.0",
+    "electron": "^44.7.0",
+    "electron-vite": "^5.0.0",
+    "typescript": "^7.0.2",
+    "vite": "^7.3.7",
+    "vitest": "^5.0.3"
+  },
+  "dependencies": {
+    "d3-geo": "^3.1.1",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "three": "^0.186.1",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AnalaAbhishek/Jarvis.git"
+  },
+  "license": "MIT"
+}

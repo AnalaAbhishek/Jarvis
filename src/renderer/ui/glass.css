@@ -1,0 +1,126 @@
+/* Small glass HUD (shown while awake). Dark, translucent, Apple-like; no reactor, no animation beyond the status dot. */
+.stage.glass { background: transparent; }
+.stage.glass .reactor-layer { display: none; }
+.glass-wrap {
+  position: fixed;
+  inset: 0;
+  padding: 10px;
+  display: flex;
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  color: #f2f5fa;
+  -webkit-font-smoothing: antialiased;
+}
+.glass-hud {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 12px 14px 10px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(44, 48, 58, 0.78), rgba(22, 24, 30, 0.84));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  backdrop-filter: blur(30px) saturate(170%);
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
+}
+.g-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  -webkit-app-region: drag; /* move the panel by its header */
+}
+.g-head button { -webkit-app-region: no-drag; }
+.g-dot { width: 9px; height: 9px; border-radius: 50%; background: #8e8e93; flex: none; }
+.st-LISTENING .g-dot { background: #5ac8fa; box-shadow: 0 0 10px #5ac8fa; animation: g-breathe 1.8s ease-in-out infinite; }
+.st-PROCESSING .g-dot { background: #ffd60a; box-shadow: 0 0 10px #ffd60a; animation: g-breathe 0.9s ease-in-out infinite; }
+.st-ERROR .g-dot { background: #ff453a; }
+@keyframes g-breathe { 50% { opacity: 0.45; } }
+.g-name { font-weight: 700; letter-spacing: 0.16em; font-size: 12px; }
+.g-state { color: rgba(235, 240, 250, 0.6); font-size: 12px; }
+.g-flex { flex: 1; }
+.g-pill {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+  color: rgba(235, 240, 250, 0.75);
+  white-space: nowrap;
+}
+.g-pill.live { background: rgba(255, 69, 58, 0.85); color: #fff; }
+.g-pill.bad { background: rgba(255, 69, 58, 0.22); color: #ffb4ae; }
+.g-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.10);
+  color: rgba(235, 240, 250, 0.8);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.g-btn:hover { background: rgba(255, 255, 255, 0.2); }
+.g-body { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 8px; }
+.g-heard { margin: 0; color: rgba(235, 240, 250, 0.6); font-style: italic; }
+.g-reply { margin: 0; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.g-reply.bad { color: #ffb4ae; }
+.g-hint { margin: 0; color: rgba(235, 240, 250, 0.5); }
+.g-banner {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.g-banner.warn { background: rgba(255, 214, 10, 0.14); border: 1px solid rgba(255, 214, 10, 0.35); }
+.g-banner.bad { background: rgba(255, 69, 58, 0.16); border: 1px solid rgba(255, 69, 58, 0.4); }
+.g-row { display: flex; gap: 8px; justify-content: flex-end; }
+.g-chip {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.10);
+  color: inherit;
+  border-radius: 999px;
+  padding: 5px 14px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.g-chip.go { background: #0a84ff; border-color: transparent; }
+.g-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 12px; color: rgba(235, 240, 250, 0.65); }
+.g-steps .failed { color: #ffb4ae; }
+.g-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.g-input:focus-within { border-color: rgba(10, 132, 255, 0.8); }
+.g-input textarea {
+  flex: 1;
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  max-height: 60px;
+}
+.g-send {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  border: none;
+  background: #0a84ff;
+  color: #fff;
+  font-size: 15px;
+  cursor: pointer;
+}
+.g-send:disabled { opacity: 0.35; cursor: default; }
+.g-foot { font-size: 11px; color: rgba(235, 240, 250, 0.4); text-align: center; }
+@media (prefers-reduced-motion: reduce) {
+  .g-dot { animation: none !important; }
+}

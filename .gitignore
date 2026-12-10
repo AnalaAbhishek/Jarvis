@@ -1,0 +1,17 @@
+node_modules
+out
+dist
+.logs
+.env
+*.db
+brain/.venv
+__pycache__
+bin
+.pytest_cache
+*.pyc
+.DS_Store
+vendor
+*.pem
+*.p12
+.friday-release
+.claude

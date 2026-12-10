@@ -82,4 +82,13 @@ describe('parseManifest', () => {
     expect(() => parseManifest(manifest({ files: { arm64: { name: 'FRIDAY-1.0.1-mac-arm64.zip', sha256: 'xyz', size: 1 } } }))).toThrow()
     expect(() => parseManifest(manifest({ files: { win: { name: 'FRIDAY-1.0.1-mac-arm64.zip', sha256: sha, size: 1 } } }))).toThrow()
   })
+  it('keeps Mac and Windows downloads apart', () => {
+    const win = manifest({ files: { x64: { name: 'FRIDAY-1.0.1-win-x64.zip', sha256: sha, size: 1 } } })
+    expect(parseManifest(win, 'win').files.x64?.name).toBe('FRIDAY-1.0.1-win-x64.zip')
+    expect(() => parseManifest(win, 'mac')).toThrow() // a Mac never takes a Windows zip
+    expect(() => parseManifest(manifest(), 'win')).toThrow() // and the other way round
+    expect(() => parseManifest(manifest({ files: { x64: { name: 'FRIDAY-1.0.1-win-arm64.zip', sha256: sha, size: 1 } } }), 'win')).toThrow()
+    const d = decide(win, signWith(ours, win), PUB, '1.0.0', 'x64', 'win')
+    expect(d.update && d.file.name).toBe('FRIDAY-1.0.1-win-x64.zip')
+  })
 })

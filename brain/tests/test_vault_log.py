@@ -1,4 +1,5 @@
 import json
+import os
 
 import pytest
 
@@ -15,7 +16,8 @@ def test_roundtrip_and_encrypted_on_disk(tmp_path):
     v.set("secret", {"x": "topsecretvalue"})
     assert b"topsecretvalue" not in p.read_bytes()
     assert Vault(p, lambda: K1).get("secret") == {"x": "topsecretvalue"}
-    assert oct(p.stat().st_mode & 0o777) == "0o600"
+    if os.name != "nt":  # Windows has no Unix modes; the data folder under %APPDATA% is private to the user instead
+        assert oct(p.stat().st_mode & 0o777) == "0o600"
 
 
 def test_wrong_key_fails(tmp_path):

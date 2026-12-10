@@ -52,3 +52,34 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+
+  install:
+    # A user's first launch, end to end: build the Windows zip, unzip it, open FRIDAY.exe, wait for the brain to answer.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/package.mjs win32
+      - name: Install from the zip and wait for the brain
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem dist\FRIDAY-*-win-x64.zip | Select-Object -First 1
+          "zip: $($zip.Name) $([math]::Round($zip.Length / 1MB)) MB"
+          $dest = Join-Path $env:LOCALAPPDATA 'Programs'
+          New-Item -ItemType Directory -Force $dest | Out-Null
+          tar.exe -xf $zip.FullName -C $dest
+          $env:JARVIS_DATA_DIR = Join-Path $env:RUNNER_TEMP 'friday-data'
+          $p = Start-Process (Join-Path $dest 'FRIDAY\FRIDAY.exe') -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 200; $i++) {
+            try { $r = Invoke-RestMethod http://127.0.0.1:8765/health -TimeoutSec 2; "brain: $($r | ConvertTo-Json -Compress)"; $ok = $true; break } catch { Start-Sleep 3 }
+          }
+          "--- setup log"; Get-Content (Join-Path $env:JARVIS_DATA_DIR 'runtime\setup.log') -Tail 15 -ErrorAction SilentlyContinue
+          Get-Process FRIDAY, python -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not $ok) { exit 1 }

@@ -4,10 +4,13 @@
 // Signed with the "JARVIS Local Signing" certificate (scripts/setup-signing.sh), so macOS sees the same app after every update
 // and keeps its permissions. Without that certificate it falls back to ad-hoc signing (fine for testing, not for releases).
 //
-// Usage: node scripts/package.mjs [arm64|x64] [--require-signing]
+// Usage: node scripts/package.mjs [arm64|x64] [--require-signing]       Mac build
+//        node scripts/package.mjs win32 [x64]                           Windows build: dist/FRIDAY-<version>-win-x64.zip
+// Windows builds can be made on a Mac or on Windows. They are not code-signed (no free option); updates are protected by the
+// Ed25519-signed checksum in latest-win.json instead.
 import { packager } from '@electron/packager'
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fetchUv } from './fetch-uv.mjs'
@@ -15,7 +18,8 @@ import { fetchUv } from './fetch-uv.mjs'
 const KEYCHAIN = join(homedir(), 'Library/Keychains/jarvis-signing.keychain-db')
 const IDENTITY = 'JARVIS Local Signing'
 export const BUNDLE_ID = 'io.github.analaabhishek.friday'
-const arch = process.argv.find((a) => a === 'arm64' || a === 'x64') ?? (process.arch === 'arm64' ? 'arm64' : 'x64')
+const win = process.argv.includes('win32')
+const arch = process.argv.find((a) => a === 'arm64' || a === 'x64') ?? (win ? 'x64' : process.arch === 'arm64' ? 'arm64' : 'x64')
 const requireSigning = process.argv.includes('--require-signing')
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
 
@@ -32,6 +36,12 @@ function signingIdentity() {
   }
 }
 
+// Only what the app needs at run time goes in: the built app, the helpers, and the brain's source + lock file.
+const KEEP = [/^\/package\.json$/, /^\/out(\/|$)/, /^\/bin(\/|$)/, /^\/brain$/, /^\/brain\/pyproject\.toml$/, /^\/brain\/uv\.lock$/, /^\/brain\/src(\/|$)/, /^\/resources(\/|$)/, /^\/LICENSE$/]
+const ignore = (p) => p !== '' && (!KEEP.some((re) => re.test(p)) || /__pycache__|\.pyc$|\.DS_Store$/.test(p))
+
+if (win) await packageWindows()
+
 for (const f of ['out/main/index.js', 'bin/jarvis-listen', 'bin/jarvis-auth', 'bin/jarvis-transcribe', 'bin/jarvis-ax', 'brain/uv.lock']) {
   if (!existsSync(f)) {
     console.error(`[package] missing ${f}. Run: npm run build && npm run build:native`)
@@ -40,9 +50,6 @@ for (const f of ['out/main/index.js', 'bin/jarvis-listen', 'bin/jarvis-auth', 'b
 }
 const uv = await fetchUv(arch)
 
-// Only what the app needs at run time goes in: the built app, the helpers, and the brain's source + lock file.
-const KEEP = [/^\/package\.json$/, /^\/out(\/|$)/, /^\/bin(\/|$)/, /^\/brain$/, /^\/brain\/pyproject\.toml$/, /^\/brain\/uv\.lock$/, /^\/brain\/src(\/|$)/, /^\/LICENSE$/]
-const ignore = (p) => p !== '' && (!KEEP.some((re) => re.test(p)) || /__pycache__|\.pyc$|\.DS_Store$/.test(p))
 
 const [outDir] = await packager({
   dir: '.',
@@ -87,3 +94,52 @@ const zip = resolve('dist', `FRIDAY-${version}-mac-${arch}.zip`)
 rmSync(zip, { force: true })
 execFileSync('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', app, zip])
 console.log(`[package] ${zip}`)
+
+/** Windows: the app folder with the brain, the Windows uv and the speech helper inside, zipped as FRIDAY/ (then exits). */
+async function packageWindows() {
+  for (const f of ['out/main/index.js', 'brain/uv.lock', 'native/win/jarvis-listen.ps1', 'resources/icon.ico']) {
+    if (!existsSync(f)) {
+      console.error(`[package] missing ${f}. Run: npm run build`)
+      process.exit(1)
+    }
+  }
+  const uvExe = await fetchUv(arch, 'win32')
+  // The Mac helpers in bin/ are left out; bin/ is rebuilt with the Windows pieces only.
+  const keepWin = KEEP.filter((re) => !re.test('/bin'))
+  const ignoreWin = (p) => p !== '' && (!keepWin.some((re) => re.test(p)) || /__pycache__|\.pyc$|\.DS_Store$/.test(p))
+  const [outDir] = await packager({
+    dir: '.',
+    out: 'dist',
+    overwrite: true,
+    name: 'FRIDAY',
+    executableName: 'FRIDAY',
+    appVersion: version,
+    buildVersion: version,
+    platform: 'win32',
+    arch,
+    asar: false,
+    prune: true,
+    derefSymlinks: true,
+    ignore: ignoreWin,
+    icon: 'resources/icon.ico',
+    win32Metadata: { ProductName: 'FRIDAY', FileDescription: 'FRIDAY voice assistant', CompanyName: 'FRIDAY contributors', InternalName: 'FRIDAY', OriginalFilename: 'FRIDAY.exe' },
+    afterCopy: [
+      async ({ buildPath }) => {
+        mkdirSync(join(buildPath, 'bin'), { recursive: true })
+        copyFileSync(uvExe, join(buildPath, 'bin', 'uv.exe'))
+        copyFileSync('native/win/jarvis-listen.ps1', join(buildPath, 'bin', 'jarvis-listen.ps1'))
+      }
+    ]
+  })
+  // Zip it with a plain top folder named FRIDAY, which is what the updater and the install steps expect.
+  const stage = resolve('dist', `win-${arch}`)
+  rmSync(stage, { recursive: true, force: true })
+  mkdirSync(stage, { recursive: true })
+  renameSync(outDir, join(stage, 'FRIDAY'))
+  const zip = resolve('dist', `FRIDAY-${version}-win-${arch}.zip`)
+  rmSync(zip, { force: true })
+  if (process.platform === 'win32') execFileSync('tar.exe', ['-a', '-c', '-f', zip, '-C', stage, 'FRIDAY'], { stdio: 'inherit' })
+  else execFileSync('zip', ['-r', '-q', '-X', '-y', zip, 'FRIDAY'], { cwd: stage, stdio: 'inherit' })
+  console.log(`[package] ${zip}`)
+  process.exit(0)
+}

@@ -171,6 +171,7 @@ def test_missing_accessibility_permission_says_how_to_fix_it():
     assert "Privacy & Security → Accessibility" in str(e.value)
 
 
+@mac_only
 def test_ordinary_clicking_and_typing_just_happen_but_big_buttons_ask_and_secrets_are_never_typed(make_brain, approve_all):
     reg = make_brain(approve_all).registry
     assert reg.get("ui_inspect").tier is Tier.FREE

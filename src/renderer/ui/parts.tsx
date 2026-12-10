@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Controller, HudView } from '../core/controller'
 import { CloseIcon, MicIcon, SendIcon } from './icons'
+import { keys } from './keys'
 
 export function Identity({ view }: { view: HudView }): React.JSX.Element {
   const on = view.brain === 'ONLINE'
@@ -79,7 +80,7 @@ export function Listening({ view, ctl }: { view: HudView; ctl: Controller }): Re
   const vs = view.voice.status
   const listenNote = vs === 'listening' ? 'Listening… speak your command.' : vs === 'denied' ? 'Speech recognition not allowed. Type your command.' : vs === 'unavailable' ? 'Voice input unavailable. Type your command.' : 'Waiting for your command…'
   const [t1, t2] = {
-    STANDBY: ['STANDBY', 'Double-clap or press ⌘⌥J to wake.'],
+    STANDBY: ['STANDBY', `Double-clap or press ${keys('⌘⌥J')} to wake.`],
     LISTENING: ['LISTENING MODE', listenNote],
     PROCESSING: ['PROCESSING', 'Working on your request…'],
     SPEAKING: ['SPEAKING', 'Replying aloud.'],
@@ -299,7 +300,7 @@ export function ActivityList({ view, open, onToggle }: { view: HudView; open: bo
           ))}
         </ul>
       )}
-      <div className="al-hint">Press <kbd>⌘K</kbd> to open command palette</div>
+      <div className="al-hint">Press <kbd>{keys('⌘K')}</kbd> to open command palette</div>
     </section>
   )
 }

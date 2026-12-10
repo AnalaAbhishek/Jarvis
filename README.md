@@ -4,7 +4,7 @@ A voice assistant for your Mac that you can talk to like a person. Say **"Hey Fr
 lets you interrupt it, and can actually do things on your Mac: open and quit apps, find and move files, read web pages, set
 reminders, message people on WhatsApp, and more. Anything big (sending a message, deleting a file) asks you first.
 
-> **Status:** 1.0, macOS only. A Windows version is in testing and will arrive as an update.
+> **Status:** 1.0 for macOS. **Windows is in beta**: it works on GitHub's Windows test machines and is being tried on real PCs.
 
 ## Download and install
 
@@ -26,6 +26,25 @@ The first launch downloads FRIDAY's Python runtime (about 100 MB, once). After t
 
 **Requirements:** macOS 14 Sonoma or newer, an internet connection, and your own Gemini key (Google's free tier is enough for
 normal use; heavy use may need a paid key).
+
+## Windows (beta)
+
+1. From **[Releases](https://github.com/AnalaAbhishek/Jarvis/releases/latest)** download `FRIDAY-…-win-x64.zip` (64-bit Windows 10 or 11).
+2. Right-click it → **Extract All…**, and extract it into a folder of your own, for example type `%LOCALAPPDATA%\Programs` as
+   the destination. Not into Program Files: FRIDAY can't update itself there.
+3. Open **FRIDAY\FRIDAY.exe**. Windows will say **"Windows protected your PC"**, because FRIDAY isn't paid-registered with
+   Microsoft: press **More info → Run anyway**. You only do this once.
+4. The setup window asks for your name, a free Gemini key and a stop phrase, opens the microphone settings, and lets you import
+   your contacts: in Google Contacts choose **Export → vCard (.vcf)**, then import that file. FRIDAY uses it to message people
+   by name.
+5. FRIDAY lives in the notification area next to the clock (it may be behind the **^** arrow).
+
+**Works on Windows:** live conversation, "Hey Friday" (Windows' own offline speech recognition: it needs the English speech
+pack, which most PCs have), double-clap, opening and quitting apps, files and the Recycle Bin, web pages and search, volume and
+media keys, battery, WhatsApp messages and calls (WhatsApp from the Microsoft Store), Telegram, memory, automatic updates.
+**Not on Windows yet:** calendar, reminders and notes, clicking and typing inside other apps, shell commands, Telegram voice
+notes. Shortcuts are `Ctrl+Alt+J` (wake) and `Ctrl+Alt+Shift+K` (kill switch). Keys are kept in Windows Credential Manager and
+data in `%APPDATA%\JARVIS`.
 
 ## Using it
 
@@ -62,6 +81,8 @@ menu-bar item shows **Restart to update**. Every update is:
 - signed with a private key that never leaves the developer's Mac, and checked against a public key built into the app,
 - checked against its signed SHA-256 checksum, and
 - checked to carry the same code-signing certificate as the copy you have, so your macOS permissions keep working.
+  (Windows has no free code signing, so there the signed checksum is the proof, plus a check that the download is FRIDAY at the
+  exact version the signed description names.)
 
 If any check fails, the update is thrown away. You can switch automatic updates off in the menu-bar item, check by hand, and
 **go back to the previous version** from the same menu.
@@ -83,6 +104,10 @@ sent to the developer. FRIDAY has a network allowlist: it can only reach the ser
 
 Quit it from the menu-bar item, delete FRIDAY.app, and delete `~/Library/Application Support/JARVIS` and
 `~/Library/Application Support/FRIDAY`. To remove the saved keys, open **Keychain Access** and delete the items named **JARVIS**.
+
+On Windows: quit FRIDAY from its tray icon, delete the FRIDAY folder (and `FRIDAY.previous` beside it, if there is one), and
+delete `%APPDATA%\JARVIS` and `%APPDATA%\friday`. The keys are under **Credential Manager → Windows Credentials**, named
+**JARVIS**.
 
 ## Building from source
 

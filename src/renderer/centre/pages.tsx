@@ -5,6 +5,7 @@ import { ago, bps, bytes, deviceLabel, taskTone, uptime } from './format'
 import { AutopilotPage } from './autopilot'
 import { SettingsPage } from './settings'
 import { Spark } from './Spark'
+import { keys } from '../ui/keys'
 
 const stamp = (t: number): string => new Date(t * 1000).toLocaleString([], { hour12: false })
 
@@ -73,7 +74,7 @@ function TasksPage({ view, ctl, selected, onSelect }: { view: HudView; ctl: Cont
             )}
             <div className="btns">
               <button className="cc-btn" disabled={!open || hud} onClick={() => ctl.cancelTask(sel.id)} title={hud ? 'Commands typed at the Mac cannot be cancelled once started; the kill switch stops everything' : open ? 'Cancel this task' : 'Already finished'}>CANCEL TASK</button>
-              {hud && open && <span className="note">Cannot be cancelled from here. The Mac kill switch (⌘⌥⇧K) stops everything.</span>}
+              {hud && open && <span className="note">Cannot be cancelled from here. The kill switch ({keys('⌘⌥⇧K')}) stops everything.</span>}
             </div>
           </>
         )}

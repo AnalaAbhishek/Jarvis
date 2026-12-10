@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Controller, HudView } from '../core/controller'
 import type { SettingsData } from '../core/centreTypes'
 import { ago } from './format'
+import { IS_WIN, keys } from '../ui/keys'
 
 // ---------------------------------------------------------------- small building blocks
 
@@ -224,6 +225,12 @@ function Connected({ view, ctl, d, busy, run }: Ctx & { d: SettingsData }): Reac
         <b className={d.telegram.linked ? 'st-okc' : 'st-offc'}>{d.telegram.linked ? 'LINKED' : d.telegram.token ? 'TOKEN ONLY' : 'NOT SET UP'}</b>
       </Line>
       <TelegramSetup view={view} ctl={ctl} d={d} busy={busy} run={run} />
+      {IS_WIN && (
+        <Line label="Contacts" hint="Windows has no shared address book: export your contacts from Google Contacts as a vCard (.vcf) file and import it here, so FRIDAY can message people by name.">
+          <button className="cc-btn" onClick={() => void ctl.importContacts()}>IMPORT .VCF FILE</button>
+          <Feedback view={view} k="contacts" />
+        </Line>
+      )}
       <Line label="Telegram task alerts" hint="Messages about tasks you sent from Telegram or this Mac. Off keeps them on screen only.">
         <Toggle label="Telegram task alerts" on={d.telegram.alerts} disabled={busy === 'telegram_alerts'} onChange={(v) => run('telegram_alerts', () => ctl.setBrainSetting('telegram_alerts', v))} />
         <Feedback view={view} k="telegram_alerts" />
@@ -317,11 +324,12 @@ const SHORTCUTS: Array<[string, string]> = [
 ]
 
 function Shortcuts(): React.JSX.Element {
+  // Labels are written the Mac way and shown with Ctrl/Alt/Shift on Windows.
   return (
     <Section title="KEYBOARD SHORTCUTS">
       <dl className="st-keys">
         {SHORTCUTS.map(([k, v]) => (
-          <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
+          <div key={k}><dt>{keys(k)}</dt><dd>{v}</dd></div>
         ))}
       </dl>
     </Section>

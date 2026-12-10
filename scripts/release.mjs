@@ -2,9 +2,11 @@
 //
 //   npm run release -- patch "Fixed the clap detector"      (or minor / major / an exact version like 1.2.0-beta.1)
 //   npm run release -- patch "notes" --dry-run              builds and signs everything, publishes nothing
+//   npm run release -- patch "notes" --no-windows           Mac only (the Windows zip and latest-win.json are left out)
 //
-// Order: safety checks → leak check → tests → version bump → build both Mac chips → sign the apps with the local certificate →
-// sign the update description with the private update key → commit, tag, push → GitHub Release. Any failure stops everything.
+// Order: safety checks → leak check → tests → version bump → build both Mac chips (signed with the local certificate) and the
+// Windows zip → sign each update description (latest-mac.json, latest-win.json) with the private update key → commit, tag,
+// push → GitHub Release. Any failure stops everything.
 // The private update key and the signing certificate never leave this Mac.
 
 import { execFileSync, execSync } from 'node:child_process'
@@ -16,6 +18,7 @@ import { join } from 'node:path'
 const KEY = join(homedir(), '.friday-release', 'update-key.pem')
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'))
 const dry = process.argv.includes('--dry-run')
+const windows = !process.argv.includes('--no-windows')
 const [level, notes] = args
 
 const sh = (cmd, opts = {}) => execSync(cmd, { stdio: 'inherit', ...opts })
@@ -76,15 +79,21 @@ step(`Version ${before} → ${version}`)
 const restore = () => sh(`npm version ${before} --no-git-tag-version --allow-same-version`, { stdio: 'ignore' })
 
 const files = {}
+const winFiles = {}
+const entry = (name) => {
+  const p = join('dist', name)
+  return { name, sha256: createHash('sha256').update(readFileSync(p)).digest('hex'), size: statSync(p).size }
+}
 try {
   sh('npm run build --silent')
   sh('npm run build:native --silent')
   for (const arch of ['arm64', 'x64']) {
     sh(`node scripts/package.mjs ${arch} --require-signing`)
-    const name = `FRIDAY-${version}-mac-${arch}.zip`
-    const p = join('dist', name)
-    const sha256 = createHash('sha256').update(readFileSync(p)).digest('hex')
-    files[arch] = { name, sha256, size: statSync(p).size }
+    files[arch] = entry(`FRIDAY-${version}-mac-${arch}.zip`)
+  }
+  if (windows) {
+    sh('node scripts/package.mjs win32 x64')
+    winFiles.x64 = entry(`FRIDAY-${version}-win-x64.zip`)
   }
 } catch (e) {
   restore()
@@ -92,15 +101,20 @@ try {
 }
 
 // ------------------------------------------------------------------ signed update description
-const manifest = Buffer.from(JSON.stringify({ app: 'FRIDAY', version, date: new Date().toISOString(), notes, files }, null, 2) + '\n')
-const sig = sign(null, manifest, privateKey).toString('base64')
-if (!verify(null, manifest, createPublicKey(embedded), Buffer.from(sig, 'base64'))) {
-  restore()
-  stop('signature self-check failed')
+const date = new Date().toISOString()
+function signManifest(file, list) {
+  const manifest = Buffer.from(JSON.stringify({ app: 'FRIDAY', version, date, notes, files: list }, null, 2) + '\n')
+  const sig = sign(null, manifest, privateKey).toString('base64')
+  if (!verify(null, manifest, createPublicKey(embedded), Buffer.from(sig, 'base64'))) {
+    restore()
+    stop('signature self-check failed')
+  }
+  writeFileSync(`dist/${file}`, manifest)
+  writeFileSync(`dist/${file}.sig`, sig + '\n')
 }
-writeFileSync('dist/latest-mac.json', manifest)
-writeFileSync('dist/latest-mac.json.sig', sig + '\n')
-step('Update description signed')
+signManifest('latest-mac.json', files)
+if (windows) signManifest('latest-win.json', winFiles)
+step(`Update descriptions signed (${windows ? 'Mac and Windows' : 'Mac'})`)
 
 if (dry) {
   restore()
@@ -118,5 +132,6 @@ sh('git push origin main --follow-tags')
 
 step('Creating the GitHub Release')
 const assets = [...Object.values(files).map((f) => join('dist', f.name)), 'dist/latest-mac.json', 'dist/latest-mac.json.sig']
+if (windows) assets.push(...Object.values(winFiles).map((f) => join('dist', f.name)), 'dist/latest-win.json', 'dist/latest-win.json.sig')
 execFileSync('gh', ['release', 'create', `v${version}`, ...assets, '--repo', repo, '--title', `FRIDAY ${version}`, '--notes', notes], { stdio: 'inherit' })
 console.log(`\n[release] FRIDAY ${version} is out. Installed copies pick it up within 6 hours, or at once via "Check for updates".`)

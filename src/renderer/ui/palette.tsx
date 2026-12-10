@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Controller, HudView, UiMode } from '../core/controller'
 import { UI_MODES } from '../core/controller'
+import { keys } from './keys'
 
 interface Cmd {
   id: string
@@ -39,12 +40,12 @@ export function CommandPalette({ open, view, ctl, onClose, actions }: { open: bo
     if (view.kill.active) list.push({ id: 'reenable', label: 'Re-enable FRIDAY after kill switch', hint: 'Touch ID', run: () => ctl.resetKill() })
     list.push({ id: 'listen', label: asleep ? 'Wake FRIDAY and start listening' : view.state === 'SPEAKING' ? 'Stop speaking' : 'Stop listening and sleep', run: () => ctl.toggleListening() })
     const names: Record<UiMode, string> = { assistant: 'Assistant mode', focus: 'Focus mode', voice: 'Voice mode', research: 'Research mode', coding: 'Coding mode', automation: 'Automation mode', files: 'Open file browser', globe: 'Globe mode' }
-    for (const m of UI_MODES) if (m !== view.mode) list.push({ id: `mode-${m}`, label: names[m], hint: m === 'focus' ? '⌘⇧F' : undefined, run: () => ctl.setMode(m) })
+    for (const m of UI_MODES) if (m !== view.mode) list.push({ id: `mode-${m}`, label: names[m], hint: m === 'focus' ? keys('⌘⇧F') : undefined, run: () => ctl.setMode(m) })
     list.push({ id: 'activity', label: 'Show activity', run: actions.showActivity })
     list.push({ id: 'wheel', label: 'Open command wheel', hint: '⌥W', run: actions.openWheel })
     if (view.lock.locked) list.push({ id: 'unlock', label: 'Unlock FRIDAY', hint: 'Touch ID', run: () => ctl.unlock() })
     list.push({ id: 'lock', label: view.lock.required ? 'Stop requiring Touch ID to use FRIDAY' : 'Require Touch ID to use FRIDAY', hint: 'Touch ID', run: () => ctl.setLock(!view.lock.required) })
-    if (!view.kill.active) list.push({ id: 'kill', label: 'KILL SWITCH — sever network and stop everything', hint: '⌘⌥⇧K', run: () => ctl.emergencyKill() })
+    if (!view.kill.active) list.push({ id: 'kill', label: 'KILL SWITCH — sever network and stop everything', hint: keys('⌘⌥⇧K'), run: () => ctl.emergencyKill() })
     return list
   }, [view, ctl, actions])
 

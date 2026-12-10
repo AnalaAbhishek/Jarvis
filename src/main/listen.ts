@@ -14,12 +14,18 @@ export class Listener {
 
   private ensure(): boolean {
     if (this.proc) return true
-    const bin = join(app.getAppPath(), 'bin', 'jarvis-listen')
-    if (!existsSync(bin)) {
+    const win = process.platform === 'win32'
+    // Windows: a PowerShell script around Windows' own offline recognizer (bin/ when packaged, native/win/ in development).
+    const bin = win
+      ? [join(app.getAppPath(), 'bin', 'jarvis-listen.ps1'), join(app.getAppPath(), 'native', 'win', 'jarvis-listen.ps1')].find(existsSync) ?? ''
+      : join(app.getAppPath(), 'bin', 'jarvis-listen')
+    if (!bin || !existsSync(bin)) {
       this.onEvent({ type: 'error', message: 'speech helper not built (npm run build:native)' })
       return false
     }
-    const proc = spawn(bin, [], { stdio: ['pipe', 'pipe', 'pipe'] })
+    const proc = win
+      ? spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', bin], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+      : spawn(bin, [], { stdio: ['pipe', 'pipe', 'pipe'] })
     this.proc = proc
     createInterface({ input: proc.stdout }).on('line', (line) => {
       try {

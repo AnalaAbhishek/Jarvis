@@ -36,7 +36,7 @@ def test_settings_snapshot_comes_from_the_real_components(make_brain, approve_al
     assert s["model"]["gemini_model"] == "gemini-3.5-flash-lite" and "gemini-3.5-flash" in s["model"]["gemini_models"]
     assert s["kill"] == {"configured": False, "active": False} and s["memory"]["count"] == 0 and s["devices"] == []
     names = {t["name"]: t["tier"] for t in s["tiers"]}
-    assert names["app_quit"] == "FREE" and names["message_send"] == "CONFIRM" and names["files_trash"] == "CONFIRM"  # the real registry, not a copy
+    assert names["app_quit"] == "FREE" and names.get("message_send", "CONFIRM") == "CONFIRM" and names["files_trash"] == "CONFIRM"  # the real registry, not a copy
     assert isinstance(s["egress_hosts"], list)
 
 

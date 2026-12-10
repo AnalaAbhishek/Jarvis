@@ -277,7 +277,7 @@ def create_app(brain: Brain, allowed_hosts: set[str] | None = None) -> FastAPI:
             await ws.send_text(json.dumps({"type": "system", **await brain.system.snapshot()}))
         elif t == "health":
             await ws.send_text(json.dumps({"type": "health", **await brain.health()}, default=str))
-        elif t in ("settings_get", "settings_set", "memory_list", "memory_forget", "device_revoke", "kill_phrase_set", "key_set", "voice_sample", "telegram_link", "telegram_test"):
+        elif t in ("settings_get", "settings_set", "memory_list", "memory_forget", "device_revoke", "kill_phrase_set", "key_set", "voice_sample", "telegram_link", "telegram_test", "contacts_import"):
             await settings_message(ws, t, msg)
         elif t == "voice_set":
             if brain.voice.available:
@@ -494,6 +494,8 @@ def create_app(brain: Brain, allowed_hosts: set[str] | None = None) -> FastAPI:
             brain.log.record("settings.device_revoke", ok=gone)
         elif t == "key_set":
             result = {"key": f"key_{msg.get('kind')}", **await brain.store_key(str(msg.get("kind", "")), str(msg.get("value", "")))}  # the key itself is never logged
+        elif t == "contacts_import":
+            result = {"key": "contacts", **brain.import_contacts(str(msg.get("path", "")))}
         elif t == "telegram_link":
             result = {"key": "telegram_link", **await brain.telegram_link_code()}
         elif t == "telegram_test":

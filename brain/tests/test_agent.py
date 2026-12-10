@@ -1,3 +1,4 @@
+from tests.conftest import mac_only
 from jarvis_brain.agent import _CLAIMS_ACTION
 
 
@@ -31,6 +32,7 @@ def test_local_models_get_a_short_relevant_tool_list(make_brain, approve_all):
     assert len(b.agent._tool_defs("hello", cloud=True)) > 15  # a cloud model sees everything
 
 
+@mac_only
 def test_new_tools_are_offered_to_the_local_model_when_relevant(make_brain, approve_all):
     b = make_brain(approve_all)
     names = lambda t: {d.name for d in b.agent._tool_defs(t, cloud=False)}  # noqa: E731

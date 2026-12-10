@@ -299,6 +299,25 @@ class Brain:
             return {"ok": True, "reason": "Bot token checked and saved. Now press “Get a link code”."}
         return {"ok": True, "reason": f"{label} key checked and saved in your Keychain."}
 
+    def import_contacts(self, path: str) -> dict[str, Any]:
+        """Windows: copy a contacts file (vCard, e.g. Google Contacts > Export > vCard) into the data folder for name lookups."""
+        from .tools import messaging
+
+        p = Path(path)
+        if p.suffix.lower() not in (".vcf", ".vcard") or not p.is_file():
+            return {"ok": False, "reason": "Choose a .vcf contacts file (Google Contacts: Export → vCard)."}
+        if p.stat().st_size > 20_000_000:
+            return {"ok": False, "reason": "That file is too large to be a contacts file."}
+        text = p.read_text(encoding="utf-8", errors="replace")
+        rows = messaging.parse_vcards(text)
+        if not rows:
+            return {"ok": False, "reason": "No names with phone numbers were found in that file. Nothing changed."}
+        messaging.vcard_path().write_text(text, encoding="utf-8")
+        messaging._names_cache = None
+        people = len({r[0] for r in rows})
+        self.log.record("contacts.imported", people=people)  # the count only, never the names
+        return {"ok": True, "reason": f"Imported {people} contacts. FRIDAY can now message them by name."}
+
     async def telegram_link_code(self) -> dict[str, Any]:
         """A one-time code the owner sends to their bot as /link CODE (single use, valid 5 minutes)."""
         if self.devices.suspended:
@@ -475,6 +494,6 @@ class Brain:
     def write_token(self, base: Path | None = None) -> Path:
         """Publish the per-run WebSocket token where only this user (and the HUD) can read it."""
         path = (base or data_dir()) / "brain.token"
-        path.write_text(self.token)
+        path.write_text(self.token, encoding="utf-8")
         os.chmod(path, 0o600)
         return path

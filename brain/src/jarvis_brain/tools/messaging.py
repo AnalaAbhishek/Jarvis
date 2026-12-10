@@ -242,6 +242,10 @@ def closest_names(names: list[str], query: str, n: int = 3) -> list[str]:
     return [nm for sc, nm in ranked[:n] if sc >= 0.5]
 
 
+#: Where names and numbers come from: the Mac's Contacts app, or an imported vCard file on Windows.
+CONTACTS_SOURCE = "vcard" if os.name == "nt" else "macos"
+
+
 def vcard_path() -> Path:
     """Windows has no Contacts app FRIDAY can read: the owner imports a contacts file (vCard, e.g. exported from Google Contacts)."""
     return data_dir() / "contacts.vcf"
@@ -275,13 +279,13 @@ def _vcard_rows() -> list[tuple[str, str, str]]:
 
 
 async def _source_names() -> list[str]:
-    if os.name == "nt":
+    if CONTACTS_SOURCE == "vcard":
         return list(dict.fromkeys(r[0] for r in _vcard_rows()))
     return [x.strip() for x in (await osa(_NAMES)).splitlines() if x.strip()]
 
 
 async def _source_numbers(person: str) -> list[tuple[str, str, str]]:
-    if os.name == "nt":
+    if CONTACTS_SOURCE == "vcard":
         return [r for r in _vcard_rows() if r[0] == person]
     out = await osa(_FIND, person)
     return [(p[0], p[1], p[2]) for p in (line.split("\t") for line in out.splitlines()) if len(p) == 3]
@@ -338,7 +342,7 @@ async def contacts_find(name: str) -> dict[str, Any]:
     elif not matches:
         if _LOOKS_LIKE_NUMBER.fullmatch(q):
             note = "that is a phone number, not a name: if the user typed it, use it directly with whatsapp_send"
-        elif not names and os.name == "nt":
+        elif not names and CONTACTS_SOURCE == "vcard":
             note = ("no contacts are imported on this PC yet. Ask the user for the phone number, or to import their contacts "
                     "(export them from Google Contacts as vCard, then Settings > Connected > Import contacts).")
         elif not names:

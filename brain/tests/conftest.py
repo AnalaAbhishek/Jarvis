@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import sys
+
 import pytest
 
 from jarvis_brain.brain import Brain
@@ -15,6 +17,17 @@ def stand_in_tools_cover_everything(monkeypatch):
     fakes = ("t_verified", "t_unverified", "t_confirm", "t_strong", "t_boom")
     for verb, tools in list(VERB_TOOLS.items()):
         monkeypatch.setitem(VERB_TOOLS, verb, tools + fakes)
+
+
+@pytest.fixture(autouse=True)
+def same_region_and_contacts_everywhere(monkeypatch):
+    """Tests are written for an Indian number plan and the Mac Contacts path (with AppleScript stubbed): pin both, so the
+    machine's own region (a US build server, say) or Windows' vCard source cannot change what a test means."""
+    monkeypatch.setenv("JARVIS_COUNTRY_CODE", "91")
+    monkeypatch.setattr("jarvis_brain.tools.messaging.CONTACTS_SOURCE", "macos")
+
+
+mac_only = pytest.mark.skipif(sys.platform == "win32", reason="tests a Mac-only tool")
 
 
 @pytest.fixture(autouse=True)

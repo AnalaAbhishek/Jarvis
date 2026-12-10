@@ -22,7 +22,7 @@ def _admin(action: str, body: dict | None = None, timeout: float = 10.0) -> dict
     import httpx
 
     try:
-        token = (data_dir() / "brain.token").read_text().strip()
+        token = (data_dir() / "brain.token").read_text(encoding="utf-8").strip()
     except OSError:
         raise SystemExit("The brain is not running (no token file). Start JARVIS first.") from None
     try:

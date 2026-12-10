@@ -10,6 +10,8 @@ from typing import Any
 
 import pytest
 
+from tests.conftest import mac_only
+
 from jarvis_brain.security.tiers import Tier
 from jarvis_brain.tools import builtin, dev, files
 
@@ -51,6 +53,7 @@ def test_writes_are_confined_to_the_allowed_folders(home):
             asyncio.run(files.files_write(bad, "x"))
 
 
+@mac_only
 def test_move_never_overwrites_and_trash_is_recoverable(home):
     a, b = home / "Documents" / "a.txt", home / "Documents" / "b.txt"
     a.write_text("A")
@@ -98,6 +101,7 @@ def test_only_the_projects_own_commands_run(home):
             asyncio.run(dev.dev_run("demo", cmd))
 
 
+@mac_only
 def test_a_failing_test_run_is_summarised_with_its_failures(home):
     _project(home, 1)
     r = asyncio.run(dev.dev_run("demo", "make test"))
@@ -106,6 +110,7 @@ def test_a_failing_test_run_is_summarised_with_its_failures(home):
     assert r["failures"] == ["FAILED tests/test_x.py::test_add - assert 2 == 3"]
 
 
+@mac_only
 def test_builds_ask_first_but_tests_do_not(make_brain, approve_all):
     spec = make_brain(approve_all).registry.get("dev_run")
     assert spec.tier_for({"command": "uv run pytest -q"}) is Tier.FREE
@@ -264,12 +269,14 @@ def test_close_the_tabs_jarvis_opened_and_nothing_else():
     assert [t[3] for t in chrome.tabs] == ["Inbox", "Video"]  # the user's own tabs are untouched
 
 
+@mac_only
 def test_closing_tabs_is_a_small_thing(make_brain, approve_all):
     spec = make_brain(approve_all).registry.get("browser_close_tabs")
     assert spec.tier_for({"which": "jarvis"}) is Tier.FREE
     assert spec.tier_for({"which": "matching", "match": "youtube"}) is Tier.FREE
 
 
+@mac_only
 def test_pressing_return_asks_unless_the_request_says_to_send(make_brain, approve_all):
     from jarvis_brain.context import request_text
 

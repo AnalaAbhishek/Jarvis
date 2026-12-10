@@ -25,7 +25,16 @@ export class Speech {
     const file = join(dir, 'speech.wav')
     try {
       await new Promise<void>((resolve, reject) => {
-        const p = spawn('say', ['-v', this.voice, '-o', file, '--file-format=WAVE', '--data-format=LEI16@22050', '-f', '-'], { stdio: ['pipe', 'ignore', 'ignore'] })
+        // Windows: the built-in voice (System.Speech) writes the WAV; the text still arrives on stdin, never as an argument.
+        const p =
+          process.platform === 'win32'
+            ? spawn(
+                'powershell.exe',
+                ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command',
+                  "Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.SetOutputToWaveFile($env:J_OUT); $s.Speak([Console]::In.ReadToEnd()); $s.Dispose()"],
+                { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true, env: { ...process.env, J_OUT: file } }
+              )
+            : spawn('say', ['-v', this.voice, '-o', file, '--file-format=WAVE', '--data-format=LEI16@22050', '-f', '-'], { stdio: ['pipe', 'ignore', 'ignore'] })
         p.on('error', reject)
         p.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`say exited ${code}`))))
         p.stdin?.on('error', () => {})
@@ -39,7 +48,12 @@ export class Speech {
 
   speak(text: string): void {
     this.stop()
-    const proc = spawn('say', ['-v', this.voice, '-f', '-'], { stdio: ['pipe', 'ignore', 'ignore'] })
+    const proc =
+      process.platform === 'win32'
+        ? spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command',
+            'Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.Speak([Console]::In.ReadToEnd())'],
+            { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true })
+        : spawn('say', ['-v', this.voice, '-f', '-'], { stdio: ['pipe', 'ignore', 'ignore'] })
     this.proc = proc
     proc.on('error', () => {
       if (this.proc === proc) this.proc = null

@@ -33,7 +33,7 @@ def _commands(d: Path) -> list[str]:
     pkg = d / "package.json"
     if pkg.is_file():
         try:
-            scripts = json.loads(pkg.read_text()).get("scripts", {})
+            scripts = json.loads(pkg.read_text(encoding="utf-8")).get("scripts", {})
         except (ValueError, OSError):
             scripts = {}
         cmds += [("npm test" if s == "test" else f"npm run {s}") for s in _SCRIPTS if s in scripts]
@@ -42,7 +42,7 @@ def _commands(d: Path) -> list[str]:
             cmds.append("uv run pytest -q" if (d / "uv.lock").is_file() else "python3 -m pytest -q")
     mk = d / "Makefile"
     if mk.is_file():
-        targets = set(re.findall(r"^([a-zA-Z][\w-]*):", mk.read_text(errors="replace"), re.M))
+        targets = set(re.findall(r"^([a-zA-Z][\w-]*):", mk.read_text(encoding="utf-8", errors="replace"), re.M))
         cmds += [f"make {t}" for t in ("test", "lint", "build") if t in targets]
     if (d / "Cargo.toml").is_file():
         cmds += ["cargo test", "cargo build"]

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, shell, globalShortcut, ipcMain, Menu, nativeImage, screen, session, systemPreferences, Tray, powerMonitor } from 'electron'
+import { app, BrowserWindow, dialog, shell, globalShortcut, ipcMain, Menu, nativeImage, screen, session, systemPreferences, Tray, powerMonitor } from 'electron'
 import { validatePatch } from '../shared/settingsPatch'
 import { join } from 'node:path'
 import { BrainSupervisor, readToken, type BrainStatus } from './brain'
@@ -55,8 +55,17 @@ function updateItems(): Electron.MenuItemConstructorOptions[] {
 const brain = new BrainSupervisor((s) => {
   brainStatus = s
   send('brain:status', s)
-  if (tray) tray.setTitle(s.phase === 'setup' ? '◉ FRIDAY · setting up…' : s.phase === 'failed' ? '◉ FRIDAY · needs attention' : '◉ FRIDAY')
+  trayStatus(s.phase === 'setup' ? 'setting up…' : s.phase === 'failed' ? 'needs attention' : '')
 })
+
+const WIN = process.platform === 'win32'
+
+/** Menu-bar text on a Mac; on Windows the tray has an icon and shows the status as its tooltip. */
+function trayStatus(note: string): void {
+  if (!tray) return
+  if (WIN) tray.setToolTip(note ? `FRIDAY · ${note}` : 'FRIDAY')
+  else tray.setTitle(note ? `◉ FRIDAY · ${note}` : '◉ FRIDAY')
+}
 /** Window top-left while the user is dragging the orb; null otherwise. */
 let dragOrigin: { x: number; y: number } | null = null
 /** Display the HUD is on, so full-screen opens where the orb lives. */
@@ -244,9 +253,9 @@ function wireSession(): void {
 
 function wireIpc(): void {
   ipcMain.handle('brain:status', () => brainStatus)
-  ipcMain.handle('app:info', () => ({ version: app.getVersion(), packaged: app.isPackaged, inApplications: app.isPackaged ? app.isInApplicationsFolder() : true }))
+  ipcMain.handle('app:info', () => ({ version: app.getVersion(), packaged: app.isPackaged, inApplications: app.isPackaged && !WIN ? app.isInApplicationsFolder() : true, platform: process.platform }))
   ipcMain.handle('app:move-to-applications', () => {
-    if (!app.isPackaged || app.isInApplicationsFolder()) return true
+    if (WIN || !app.isPackaged || app.isInApplicationsFolder()) return true
     try {
       return app.moveToApplicationsFolder() // relaunches from /Applications on success
     } catch (e) {
@@ -254,8 +263,18 @@ function wireIpc(): void {
       return false
     }
   })
+  // Windows: pick a contacts file to import. Only the chosen path goes back; the brain reads and checks the file itself.
+  ipcMain.handle('contacts:pick', async () => {
+    const r = await dialog.showOpenDialog({ title: 'Import contacts', filters: [{ name: 'Contacts (vCard)', extensions: ['vcf', 'vcard'] }], properties: ['openFile'] })
+    return r.canceled ? null : r.filePaths[0] ?? null
+  })
   ipcMain.on('app:open-privacy', (_e, pane: PrivacyPane) => {
     if (!PRIVACY_PANES.includes(pane)) return
+    if (WIN) {
+      // Windows only asks about the microphone; the rest has no Windows setting to open.
+      if (pane === 'microphone') void shell.openExternal('ms-settings:privacy-microphone')
+      return
+    }
     const anchor = { microphone: 'Privacy_Microphone', speech: 'Privacy_SpeechRecognition', accessibility: 'Privacy_Accessibility', automation: 'Privacy_Automation', contacts: 'Privacy_Contacts' }[pane]
     void shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${anchor}`)
   })
@@ -361,8 +380,9 @@ app.whenReady().then(() => {
   createWindow()
   void brain.ensure()
 
-  tray = new Tray(nativeImage.createEmpty())
-  tray.setTitle('◉ FRIDAY')
+  tray = new Tray(WIN ? nativeImage.createFromPath(join(app.getAppPath(), 'resources', 'tray.png')) : nativeImage.createEmpty())
+  trayStatus(brainStatus.phase === 'setup' ? 'setting up…' : '')
+  if (WIN) tray.on('click', () => tray?.popUpContextMenu()) // Windows opens tray menus on right-click only by default
   rebuildTray()
   globalShortcut.register(WAKE_KEY, () => send('hud:toggle-wake'))
   globalShortcut.register(KILL_KEY, () => void emergencyStop())

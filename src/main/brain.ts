@@ -9,7 +9,10 @@ import type { BrainStatus } from '../shared/types'
 const PORT = 8765
 const BASE = `http://127.0.0.1:${PORT}`
 /** Same folder the brain uses (brain/src/jarvis_brain/paths.py); JARVIS_DATA_DIR moves both, e.g. for a clean test run. */
-const DATA = process.env.JARVIS_DATA_DIR || join(homedir(), 'Library', 'Application Support', 'JARVIS')
+const WIN = process.platform === 'win32'
+const DATA =
+  process.env.JARVIS_DATA_DIR ||
+  (WIN ? join(process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'), 'JARVIS') : join(homedir(), 'Library', 'Application Support', 'JARVIS'))
 const RUNTIME = join(DATA, 'runtime')
 const PY_VERSION = '3.12'
 const tokenFile = (): string => join(DATA, 'brain.token')
@@ -41,7 +44,9 @@ export function appRoot(): string {
 
 function uvPath(root: string): string | null {
   const arch = process.arch === 'arm64' ? 'arm64' : 'x64'
-  const candidates = [join(root, 'bin', 'uv'), join(root, 'vendor', 'uv', '0.13.13', arch, 'uv'), '/opt/homebrew/bin/uv', '/usr/local/bin/uv']
+  const exe = WIN ? 'uv.exe' : 'uv'
+  const vendored = join(root, 'vendor', 'uv', '0.13.13', WIN ? `win-${arch}` : arch, exe)
+  const candidates = [join(root, 'bin', exe), vendored, ...(WIN ? [] : ['/opt/homebrew/bin/uv', '/usr/local/bin/uv'])]
   return candidates.find(existsSync) ?? null
 }
 
@@ -57,7 +62,7 @@ function envStamp(brainDir: string, uv: string): string {
 /**
  * Starts the Python brain if one is not already running, and can kill it.
  * First launch (and after an update that changes the brain's dependencies) builds a private Python environment in
- * ~/Library/Application Support/JARVIS/runtime with the bundled uv. That needs the internet once (about 60 MB).
+ * the data folder's runtime/ (~/Library/Application Support/JARVIS on a Mac, %APPDATA%\\JARVIS on Windows) with the bundled uv. That needs the internet once (about 60 MB).
  */
 export class BrainSupervisor {
   private child: ChildProcess | null = null
@@ -85,7 +90,7 @@ export class BrainSupervisor {
       return
     }
     const venv = join(RUNTIME, 'venv')
-    const python = join(venv, 'bin', 'python')
+    const python = WIN ? join(venv, 'Scripts', 'python.exe') : join(venv, 'bin', 'python')
     try {
       mkdirSync(RUNTIME, { recursive: true, mode: 0o700 })
       const stamp = envStamp(brainDir, uv)
@@ -117,7 +122,8 @@ export class BrainSupervisor {
           UV_CACHE_DIR: join(RUNTIME, 'cache'),
           UV_NO_CONFIG: '1'
         },
-        stdio: ['ignore', 'pipe', 'pipe']
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true
       })
       const out = (d: Buffer): void => appendFileSync(log, d)
       p.stdout?.on('data', out)
@@ -131,8 +137,9 @@ export class BrainSupervisor {
     this.stopping = false
     const child = spawn(python, ['-m', 'jarvis_brain'], {
       cwd: brainDir,
-      env: { ...process.env, PYTHONPATH: join(brainDir, 'src'), PYTHONDONTWRITEBYTECODE: '1', JARVIS_DEMO_TOOLS: '0' },
-      stdio: ['ignore', 'pipe', 'pipe']
+      env: { ...process.env, PYTHONPATH: join(brainDir, 'src'), PYTHONDONTWRITEBYTECODE: '1', PYTHONUTF8: '1', JARVIS_DEMO_TOOLS: '0' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true
     })
     this.child = child
     let announced = false

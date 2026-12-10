@@ -132,7 +132,7 @@ class Autopilot:
         if not self._journal.exists():
             return []
         rows: list[dict[str, Any]] = []
-        with self._journal.open() as f:
+        with self._journal.open(encoding="utf-8") as f:
             for line in f.readlines()[-max(n, 1) * 3 :]:
                 try:
                     rows.append(json.loads(line))
@@ -142,7 +142,7 @@ class Autopilot:
 
     def _append(self, entry: dict[str, Any]) -> None:
         self._journal.parent.mkdir(parents=True, exist_ok=True)
-        with self._journal.open("a") as f:
+        with self._journal.open("a", encoding="utf-8") as f:
             f.write(json.dumps(entry, sort_keys=True, default=str) + "\n")
 
     def last_run(self, oid: str) -> float | None:
@@ -206,7 +206,7 @@ class Autopilot:
 
     def latest_brief(self) -> dict[str, Any] | None:
         try:
-            return json.loads(self.brief_path.read_text())
+            return json.loads(self.brief_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return None
 
@@ -251,7 +251,7 @@ async def make_brief(brain: Any, mark_read: bool = False) -> dict[str, Any]:
     b = await build_brief(brain, since, now)
     p = brain.autopilot.brief_path
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(b, default=str))
+    p.write_text(json.dumps(b, default=str), encoding="utf-8")
     brain.vault.set("last_brief_ts", now)
     brain.vault.set("brief_unread", not mark_read)
     return b

@@ -41,8 +41,9 @@ export function Setup({ ctl, view }: { ctl: Controller; view: HudView }): React.
   const [again, setAgain] = useState('')
   const [mic, setMic] = useState<'unknown' | 'yes' | 'no'>('unknown')
   const [opened, setOpened] = useState<Partial<Record<PrivacyPane, boolean>>>({})
-  const [app, setApp] = useState<{ version: string; packaged: boolean; inApplications: boolean } | null>(null)
+  const [app, setApp] = useState<{ version: string; packaged: boolean; inApplications: boolean; platform: string } | null>(null)
   const online = view.brain === 'ONLINE'
+  const isWin = app?.platform === 'win32'
   const data = view.settingsData
 
   useEffect(() => {
@@ -94,8 +95,8 @@ export function Setup({ ctl, view }: { ctl: Controller; view: HudView }): React.
       <main className="su-body">
         {step === 'welcome' && (
           <>
-            <h2>Hi. I'm FRIDAY, a voice assistant that runs on your Mac.</h2>
-            <p>This takes about three minutes. Your keys and data stay on this Mac: keys go into the macOS Keychain, nothing is uploaded to the project.</p>
+            <h2>Hi. I'm FRIDAY, a voice assistant that runs on your {isWin ? 'PC' : 'Mac'}.</h2>
+            <p>This takes about three minutes. Your keys and data stay on this {isWin ? 'PC: keys go into Windows Credential Manager' : 'Mac: keys go into the macOS Keychain'}, nothing is uploaded to the project.</p>
             <label className="su-field">
               What should I call you?
               <input autoFocus value={name} maxLength={24} placeholder="Your name, or leave empty for “sir”" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && saveName()} />
@@ -139,7 +140,25 @@ export function Setup({ ctl, view }: { ctl: Controller; view: HudView }): React.
           </>
         )}
 
-        {step === 'permissions' && (
+        {step === 'permissions' && isWin && (
+          <>
+            <h2>Let FRIDAY hear you, and find your contacts</h2>
+            <ul className="su-perms">
+              <li>
+                <div><b>Microphone</b><span>to hear you and the double clap</span></div>
+                <button className="su-btn" onClick={() => window.jarvis.openPrivacy('microphone')}>Open settings</button>
+              </li>
+              <li>
+                <div><b>Contacts</b><span>to message people on WhatsApp by name. Export them from Google Contacts as a vCard (.vcf) file.</span></div>
+                <button className="su-btn" disabled={!online} onClick={() => void ctl.importContacts()}>Import a .vcf file</button>
+              </li>
+            </ul>
+            <Note r={result(view, 'contacts')} />
+            <p className="su-dim">In microphone settings, make sure “Let desktop apps access your microphone” is on. For WhatsApp, install WhatsApp from the Microsoft Store and sign in. You can import contacts later in Settings too.</p>
+          </>
+        )}
+
+        {step === 'permissions' && !isWin && (
           <>
             <h2>Let FRIDAY hear and act</h2>
             <p>macOS asks for each one separately. FRIDAY only uses them when you ask it to do something.</p>
@@ -175,13 +194,13 @@ export function Setup({ ctl, view }: { ctl: Controller; view: HudView }): React.
             <label className="su-check"><input type="checkbox" checked={view.settings.startAtLogin} onChange={(e) => void ctl.setHudSetting('startAtLogin', { startAtLogin: e.target.checked })} /> Start FRIDAY when I log in</label>
             <label className="su-check"><input type="checkbox" checked={view.settings.talkOnOpen} onChange={(e) => void ctl.setHudSetting('talkOnOpen', { talkOnOpen: e.target.checked })} /> Greet me when I open the laptop</label>
             <label className="su-check"><input type="checkbox" checked={view.settings.autoUpdate} onChange={(e) => void ctl.setHudSetting('autoUpdate', { autoUpdate: e.target.checked })} /> Install updates automatically (checked against a signature first)</label>
-            {app?.packaged && !app.inApplications && (
+            {app?.packaged && !app.inApplications && !isWin && (
               <div className="su-move">
                 <p>FRIDAY isn't in your Applications folder. Updates only work from there.</p>
                 <button className="su-btn" onClick={() => void window.jarvis.moveToApplications()}>Move to Applications</button>
               </div>
             )}
-            <p className="su-dim">Wake FRIDAY by saying “Hey Friday”, double clapping, or pressing ⌘⌥J. The kill switch is ⌘⌥⇧K. Big actions, like sending a message or deleting a file, always ask you first.</p>
+            <p className="su-dim">Wake FRIDAY by saying “Hey Friday”, double clapping, or pressing {isWin ? 'Ctrl+Alt+J' : '⌘⌥J'}. The kill switch is {isWin ? 'Ctrl+Alt+Shift+K' : '⌘⌥⇧K'}. Big actions, like sending a message or deleting a file, always ask you first.</p>
           </>
         )}
       </main>

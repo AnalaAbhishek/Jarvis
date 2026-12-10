@@ -21,7 +21,7 @@ def test_persona_file_is_seeded_once_and_the_owners_edits_win(monkeypatch, tmp_p
     monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path))
     assert not (tmp_path / "persona.md").exists()
     persona.load("sir")
-    assert (tmp_path / "persona.md").read_text() == persona.DEFAULT
+    assert (tmp_path / "persona.md").read_text(encoding="utf-8") == persona.DEFAULT
     (tmp_path / "persona.md").write_text("You are FRIDAY. Be extremely brief, {address}.", encoding="utf-8")
     import os, time
 
@@ -44,5 +44,5 @@ def test_the_honesty_and_approval_rules_come_after_the_persona_and_cannot_be_edi
 def test_canned_replies_sound_like_a_person_not_a_form():
     from pathlib import Path
 
-    src = Path(persona.__file__).with_name("agent.py").read_text()
+    src = Path(persona.__file__).with_name("agent.py").read_text(encoding="utf-8")
     assert "sensible number" not in src and "I won't guess." not in src

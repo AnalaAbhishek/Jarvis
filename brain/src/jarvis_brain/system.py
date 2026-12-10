@@ -150,7 +150,7 @@ class SystemProbe:
                 errors["disk"] = str(e)[:120]
             try:
                 load = [round(x, 2) for x in os.getloadavg()]
-            except OSError:
+            except (OSError, AttributeError):  # Windows has no load average
                 load = None
             self._cache = {
                 "ts": self._now(), "cpu": cpu, "mem": mem, "swap": swap, "disk": disk, "net": net, "battery": battery, "load": load,

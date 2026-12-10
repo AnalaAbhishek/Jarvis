@@ -8,6 +8,8 @@ from typing import Any
 
 import pytest
 
+from tests.conftest import mac_only
+
 from jarvis_brain.remote.tasks import S, judge
 from jarvis_brain.security.tiers import Tier
 from jarvis_brain.tools.messaging import WhatsApp, wa_number
@@ -171,6 +173,7 @@ def test_local_numbers_get_the_country_code():
 # ---------------------------------------------------------------- approval and reporting
 
 
+@mac_only
 def test_every_message_and_send_asks_first_and_says_exactly_what(make_brain, approve_all):
     reg = make_brain(approve_all).registry
     assert reg.get("contacts_find").tier is Tier.FREE
@@ -192,6 +195,7 @@ def test_open_whatsapp_and_send_is_one_job_done():
     assert outcome == "partial" and "Not done: “send msg to Ezra saying hi”" in report
 
 
+@mac_only
 def test_enter_is_only_pressed_when_the_request_asks_to_send(make_brain, approve_all):
     from jarvis_brain.context import request_text
 

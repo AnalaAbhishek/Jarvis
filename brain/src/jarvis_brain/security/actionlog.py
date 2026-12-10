@@ -25,7 +25,7 @@ class ActionLog:
         if not self._path.exists():
             return _GENESIS
         last = _GENESIS
-        with self._path.open() as f:
+        with self._path.open(encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
                 if line:
@@ -40,7 +40,7 @@ class ActionLog:
             entry["hash"] = hashlib.sha256((self._last + json.dumps(entry, sort_keys=True)).encode()).hexdigest()
             self._path.parent.mkdir(parents=True, exist_ok=True)
             fresh = not self._path.exists()
-            with self._path.open("a") as f:
+            with self._path.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(entry, sort_keys=True) + "\n")
             if fresh:
                 os.chmod(self._path, 0o600)
@@ -52,7 +52,7 @@ class ActionLog:
         out: list[dict[str, Any]] = []
         if not self._path.exists():
             return out
-        with self._path.open() as f:
+        with self._path.open(encoding="utf-8") as f:
             for line in f:
                 try:
                     e = json.loads(line)
@@ -67,7 +67,7 @@ class ActionLog:
         prev = _GENESIS
         if not self._path.exists():
             return True
-        with self._path.open() as f:
+        with self._path.open(encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
                 if not line:
@@ -84,6 +84,6 @@ class ActionLog:
     def tail(self, n: int = 20) -> list[dict[str, Any]]:
         if not self._path.exists():
             return []
-        with self._path.open() as f:
+        with self._path.open(encoding="utf-8") as f:
             lines = [ln for ln in f if ln.strip()]
         return [json.loads(ln) for ln in lines[-n:]]

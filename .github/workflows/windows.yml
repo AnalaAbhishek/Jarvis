@@ -12,6 +12,7 @@ permissions:
 jobs:
   brain:
     runs-on: windows-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: brain
@@ -23,7 +24,7 @@ jobs:
       - name: Install
         run: uv sync --frozen --python 3.12
       - name: Tests
-        run: uv run --frozen pytest -q -rfE
+        run: uv run --frozen pytest -q -rfE --timeout 120
       - name: Brain starts and answers
         shell: pwsh
         env:
@@ -41,6 +42,7 @@ jobs:
 
   app:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

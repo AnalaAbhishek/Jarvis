@@ -402,6 +402,13 @@ export class Controller {
     return granted
   }
 
+  /** Windows: import a vCard contacts file the owner picked. */
+  async importContacts(): Promise<void> {
+    const path = await window.jarvis.pickContacts()
+    if (!path) return
+    if (!this.brain.send({ type: 'contacts_import', path })) this.patch({ settingsResult: { key: 'contacts', ok: false, reason: 'Brain is offline.', at: Date.now() } })
+  }
+
   /** Telegram: ask the brain for a one-time /link code, or to send a test message. */
   telegram(action: 'telegram_link' | 'telegram_test'): void {
     if (!this.brain.send({ type: action })) this.patch({ settingsResult: { key: action, ok: false, reason: 'Brain is offline.', at: Date.now() } })

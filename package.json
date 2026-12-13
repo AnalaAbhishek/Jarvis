@@ -1,6 +1,6 @@
 {
   "name": "friday",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "FRIDAY: a voice assistant for your Mac",
   "main": "./out/main/index.js",

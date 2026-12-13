@@ -63,6 +63,7 @@ export function installDevStub(): void {
     retryBrain: () => {},
     appInfo: async () => ({ version: '1.0.0-dev', packaged: false, inApplications: true, platform: new URLSearchParams(location.search).get('platform') ?? 'darwin' }),
     pickContacts: async () => null,
+    presenceState: async () => ({ idle: 0, locked: false }),
     moveToApplications: async () => true,
     openPrivacy: () => {},
     openLink: () => {},

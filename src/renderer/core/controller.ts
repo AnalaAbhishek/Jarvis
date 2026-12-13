@@ -141,6 +141,7 @@ export class Controller {
     (m) => this.onBrain(m)
   )
   private idle = 0
+  private presenceTimer = 0
   private brainVoiceTimer = 0
   private sysTimer = 0
   private centreTimer = 0
@@ -201,6 +202,8 @@ export class Controller {
     }, 5000)
     void this.pollSys()
     this.centreTimer = window.setInterval(() => this.pollCentre(), 3000)
+    // Every 30 s: tell the brain whether you're at the computer, so it never speaks up to an empty room or a locked screen.
+    this.presenceTimer = window.setInterval(() => void this.sendPresence(), 30000)
     // FRIDAY starting (at login, or opened by hand) counts as "you just opened the laptop".
     if (st.settings.talkOnOpen) this.presencePending = 'start'
   }
@@ -219,6 +222,16 @@ export class Controller {
     if (this.liveOn) return // already talking
     if (s.liveConversation) void this.startLive(reason, true)
     else if (this.view.state === 'STANDBY') this.wake('ui')
+  }
+
+  private async sendPresence(): Promise<void> {
+    if (!this.brain.online) return
+    try {
+      const p = await window.jarvis.presenceState()
+      this.brain.send({ type: 'presence_state', idle_s: p.idle, locked: p.locked })
+    } catch {
+      /* the next one comes in 30 s */
+    }
   }
 
   private liveWanted(): boolean {
@@ -932,6 +945,9 @@ export class Controller {
         this.patch({ autopilot: snap as AutopilotSnap, ...(result ? { autopilotResult: { ...result, at: Date.now() } } : {}) })
         break
       }
+      case 'nudge':
+        this.log('event', `FRIDAY spoke up: ${m.text}`)
+        break
       case 'autopilot_event':
         this.patch({ autopilotResult: { ok: m.entry.ok, reason: `${m.entry.title}: ${m.entry.summary}`, at: Date.now() } })
         if (this.view.page === 'autopilot') this.brain.send({ type: 'autopilot' })
@@ -981,5 +997,6 @@ export class Controller {
     clearTimeout(this.idle)
     clearInterval(this.sysTimer)
     clearInterval(this.centreTimer)
+    clearInterval(this.presenceTimer)
   }
 }

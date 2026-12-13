@@ -28,6 +28,7 @@ from .state import StateMachine
 from .system import SystemProbe, WinProbe
 from .voice import Voice
 from .memory import Memory, MemoryRefused, ollama_embedder
+from .nudges import Nudger
 from .addons import Addons
 from .platform import IS_WIN
 from .remote.devices import Devices
@@ -137,6 +138,7 @@ class Brain:
         self.tasks = Tasks(self, self.devices, task_event)
         # Private add-ons from <data folder>/addons/ (never part of the app). JARVIS_ADDONS=0 turns them off.
         self.addons = Addons()
+        self.nudger = Nudger(self.vault, self.log)
         if os.environ.get("JARVIS_ADDONS", "1") != "0":
             self.addons.load(self, base / "addons")
         for orders in self.addons.hooks("orders"):
@@ -215,6 +217,7 @@ class Brain:
             "telegram": {**self.telegram.status(), "alerts": bool(self.vault.get("telegram_alerts", True))},
             "devices": [d.public() for d in self.devices.list()],
             "memory": {"count": self.memory.count()},
+            "nudges": self.nudger.status(),
             "kill": {"configured": self.kill.configured, "active": self.kill.active},
             "tiers": [{"name": s.name, "tier": s.tier.name, "description": s.description[:110]} for s in self.registry.specs()],
             "egress_hosts": sorted(self.egress._allowed),
@@ -248,6 +251,16 @@ class Brain:
         if key == "telegram_alerts":
             self.vault.set("telegram_alerts", bool(value))
             return {"ok": True, "reason": "Telegram task alerts " + ("on" if value else "off")}
+        if key == "nudges_on":
+            self.nudger.set_enabled(bool(value))
+            return {"ok": True, "reason": "FRIDAY will speak up when something needs you" if value else "FRIDAY will only talk when you talk to it"}
+        if key == "nudges_quiet":
+            try:
+                start, end = (str(x) for x in value)
+                self.nudger.set_quiet(start, end)
+            except (TypeError, ValueError):
+                return {"ok": False, "reason": "Quiet hours need two times like 23:00 and 07:00"}
+            return {"ok": True, "reason": f"Quiet from {start} to {end}"}
         if key == "address":
             name = " ".join(str(value or "").split())
             if not (1 <= len(name) <= 30) or not all(c.isalpha() or c in " .'-" for c in name):

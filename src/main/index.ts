@@ -253,6 +253,7 @@ function wireSession(): void {
 
 function wireIpc(): void {
   ipcMain.handle('brain:status', () => brainStatus)
+  ipcMain.handle('presence:state', () => ({ idle: powerMonitor.getSystemIdleTime(), locked: powerMonitor.getSystemIdleState(1) === 'locked' }))
   ipcMain.handle('app:info', () => ({ version: app.getVersion(), packaged: app.isPackaged, inApplications: app.isPackaged && !WIN ? app.isInApplicationsFolder() : true, platform: process.platform }))
   ipcMain.handle('app:move-to-applications', () => {
     if (WIN || !app.isPackaged || app.isInApplicationsFolder()) return true

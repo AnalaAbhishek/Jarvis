@@ -312,8 +312,8 @@ async def opener_for(brain: Any, reason: str) -> str:
 
     snap = await guarded(brain.system.snapshot())
     bat = (snap or {}).get("battery") or {}
-    if isinstance(bat, dict) and bat.get("percent") is not None:
-        facts.append(f"Battery {bat.get('percent')}%{' and charging' if bat.get('charging') else ''}.")
+    if isinstance(bat, dict) and bat.get("pct") is not None:
+        facts.append(f"Battery {bat['pct']}%{' and on the charger' if bat.get('on_ac') else ', not charging'}.")
     addons = getattr(brain, "addons", None)
     for extra in (await addons.gather("greeting", brain)) if addons else []:
         facts += [str(x)[:200] for x in extra if x][:3]

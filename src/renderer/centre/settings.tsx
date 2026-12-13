@@ -136,6 +136,12 @@ function Interface({ view, ctl, busy, run }: Ctx): React.JSX.Element {
         <Toggle label="Talk when I open the laptop" on={s.talkOnOpen} disabled={busy === 'talkOnOpen'} onChange={(v) => run('talkOnOpen', () => ctl.setHudSetting('talkOnOpen', { talkOnOpen: v }))} />
         <Feedback view={view} k="talkOnOpen" />
       </Line>
+      {view.settingsData?.nudges && (
+        <Line label="Speak up on its own" hint={`When something needs you (battery running low, hours without a break, a ready brief), FRIDAY says it out loud. Only while you're at the computer, never during quiet hours (${view.settingsData.nudges.quiet[0]} to ${view.settingsData.nudges.quiet[1]}), at most once every 20 minutes and ${view.settingsData.nudges.cap} times a day.`}>
+          <Toggle label="Speak up on its own" on={view.settingsData.nudges.on} disabled={busy === 'nudges_on'} onChange={(v) => run('nudges_on', () => ctl.setBrainSetting('nudges_on', v))} />
+          <Feedback view={view} k="nudges_on" />
+        </Line>
+      )}
       <Line label="Start at login" hint="FRIDAY (and its brain) start by themselves when you log in.">
         <Toggle label="Start at login" on={s.startAtLogin} disabled={busy === 'startAtLogin'} onChange={(v) => run('startAtLogin', () => ctl.setHudSetting('startAtLogin', { startAtLogin: v }))} />
         <Feedback view={view} k="startAtLogin" />

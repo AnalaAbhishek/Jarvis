@@ -32,6 +32,7 @@ export type BrainMessage =
   | { type: 'memories'; items: MemoryItem[] }
   | ({ type: 'autopilot'; result?: { ok: boolean; reason: string } } & AutopilotSnap)
   | { type: 'autopilot_event'; entry: ApEntry }
+  | { type: 'nudge'; kind: string; text: string }
 
 export interface WorkspaceData {
   kind: 'research' | 'files' | 'coding'

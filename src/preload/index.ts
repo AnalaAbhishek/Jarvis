@@ -37,6 +37,8 @@ const api = {
   retryBrain: (): void => ipcRenderer.send('brain:retry'),
   appInfo: (): Promise<{ version: string; packaged: boolean; inApplications: boolean; platform: string }> => ipcRenderer.invoke('app:info'),
   pickContacts: (): Promise<string | null> => ipcRenderer.invoke('contacts:pick'),
+  /** Seconds since the last key or mouse input, and whether the screen is locked (FRIDAY only speaks up when you're there). */
+  presenceState: (): Promise<{ idle: number; locked: boolean }> => ipcRenderer.invoke('presence:state'),
   moveToApplications: (): Promise<boolean> => ipcRenderer.invoke('app:move-to-applications'),
   openPrivacy: (pane: PrivacyPane): void => ipcRenderer.send('app:open-privacy', pane),
   openLink: (which: 'gemini' | 'fish' | 'project'): void => ipcRenderer.send('app:open-link', which),

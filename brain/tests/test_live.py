@@ -228,8 +228,8 @@ def test_the_laptop_opened_note_has_real_facts_and_tells_friday_to_speak_first(m
     b = make_brain(approve_all)
 
     async def snap() -> dict[str, Any]:
-        return {"battery": {"percent": 41, "charging": False}}
+        return {"battery": {"pct": 41, "state": "discharging", "remaining": "3:10", "on_ac": False}}  # the shape SystemProbe really returns
 
     b.system.snapshot = snap  # type: ignore[method-assign]
     note = asyncio.run(opener_for(b, "unlock"))
-    assert "Speak first" in note and "Battery 41%" in note and "not from the user" in note
+    assert "Speak first" in note and "Battery 41%, not charging" in note and "not from the user" in note

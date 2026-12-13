@@ -82,6 +82,7 @@ export interface SettingsData {
   telegram: { token: boolean; linked: boolean; user: string | null; alerts: boolean }
   devices: Array<{ id: string; name: string; created: number; last_seen: number }>
   memory: { count: number }
+  nudges: { on: boolean; quiet: [string, string]; today: number; cap: number }
   kill: { configured: boolean; active: boolean }
   tiers: Array<{ name: string; tier: 'FREE' | 'CONFIRM' | 'STRONG' | 'NEVER'; description: string }>
   egress_hosts: string[]

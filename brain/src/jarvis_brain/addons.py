@@ -5,6 +5,7 @@ Each add-on is one `.py` file (or a folder with `__init__.py`) that defines `set
 
     brief(brain)    -> {"line": str | None, "attention": [str, ...]}   extra lines for the brief
     greeting(brain) -> [str, ...]                                       facts FRIDAY may mention when the laptop opens
+    nudges(brain)   -> [{"id", "text", "cooldown_min"}, ...]           things FRIDAY may say on its own (see nudges.py)
     orders          -> [order dict, ...]                                extra autopilot standing orders (off by default)
     runners         -> {kind: async fn(order) -> dict}                  the routines those orders run
 

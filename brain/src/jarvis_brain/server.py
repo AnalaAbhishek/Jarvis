@@ -58,11 +58,30 @@ def create_app(brain: Brain, allowed_hosts: set[str] | None = None) -> FastAPI:
                 if conv is not None and not conv.closed and conv.idle_for() > SILENCE_CLOSE:
                     await conv.close("silence")
 
+        async def nudge_loop() -> None:
+            """Every 30 s: if something needs the owner and they're at the computer, FRIDAY says it (off unless they turned it on)."""
+            while True:
+                await asyncio.sleep(30)
+                try:
+                    conv = live.get("conv")
+                    busy = brain.voice.speaking or (conv is not None and not conv.closed)
+                    n = await brain.nudger.tick(brain, busy=busy)
+                    if n is not None:
+                        fire({"type": "nudge", "kind": n.kind.split(":")[0], "text": n.text})
+                        if brain.voice.enabled and not brain.voice.speaking:
+                            task = asyncio.create_task(brain.voice.speak_here(n.text))
+                            voice_tasks.add(task)
+                            task.add_done_callback(voice_tasks.discard)
+                except Exception as e:  # never let the loop die
+                    brain.log.record("nudge.error", error=repr(e)[:160])
+
         loop_task = asyncio.create_task(autopilot_loop())
+        nudge_task = asyncio.create_task(nudge_loop())
         live_task = asyncio.create_task(live_watch())
         warm_task = asyncio.create_task(brain.voice.prewarm())  # the "right away" phrases are made now, so the first one is instant
         yield
         loop_task.cancel()
+        nudge_task.cancel()
         live_task.cancel()
         warm_task.cancel()
         if live.get("conv") is not None:
@@ -271,6 +290,11 @@ def create_app(brain: Brain, allowed_hosts: set[str] | None = None) -> FastAPI:
                 task = asyncio.create_task(brain.voice.speak_here(greeting, fixed=fixed))
                 voice_tasks.add(task)
                 task.add_done_callback(voice_tasks.discard)
+        elif t == "presence_state":
+            try:
+                brain.nudger.update_presence(float(msg.get("idle_s")), bool(msg.get("locked")))
+            except (TypeError, ValueError):
+                pass
         elif t == "ping":
             await ws.send_text(json.dumps({"type": "pong", "t": msg.get("t")}))
         elif t == "system":
